@@ -37,8 +37,22 @@ async function boot() {
     fitSidebar();
     // the UI font may still be loading: measure again once it is there
     void document.fonts.ready.then(fitSidebar);
-    // not from requestAnimationFrame: a hidden web view never runs it
-    setTimeout(() => api.ready().catch(() => {}), 0);
+    sayReady();
+  }
+}
+
+/**
+ * Tells Java the first screen is there. Behind Jolt's placeholder the page counts as visible and is moved into place with its
+ * last painted frame, so wait until the content has been painted (the second animation frame comes after the first is drawn).
+ * A window that is simply hidden (first run: no placeholder until the theme is known) never runs animation frames: there a
+ * timer, and the web view paints the current page when the window appears.
+ */
+function sayReady() {
+  const ready = () => void api.ready().catch(() => {});
+  if (document.visibilityState === 'visible') {
+    requestAnimationFrame(() => requestAnimationFrame(ready));
+  } else {
+    setTimeout(ready, 0);
   }
 }
 
