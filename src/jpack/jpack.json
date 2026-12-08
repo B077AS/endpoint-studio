@@ -1,0 +1,40 @@
+{
+  "name": "EndpointStudio",
+  "mainClass": "io.github.b077as.endpointstudio.App",
+
+  "updateUrl": "https://github.com/B077AS/endpoint-studio/releases/latest/download",
+  "policy": "manual",
+
+  "log": false,
+
+  "archive": false,
+
+  "appImageName": "EndpointStudio.AppImage",
+
+  "rawParts": ["app", "launcher"],
+
+  "modules": "java.base,java.compiler,java.logging,java.net.http,java.sql,java.xml,jdk.charsets,jdk.crypto.ec,jdk.httpserver,jdk.unsupported",
+
+  "jvmArgs": [
+    "--enable-native-access=ALL-UNNAMED"
+  ],
+
+  "branding": {
+    "icon": "src/main/resources/icon.ico",
+    "description": "Endpoint Studio",
+    "company": "Endpoint Studio",
+    "product": "Endpoint Studio"
+  },
+
+  "launcher": {
+    "jar": "launcher/target/endpoint-studio-launcher.jar",
+    "mainClass": "io.github.b077as.endpointstudio.launcher.Boot",
+    "jvmArgs": [
+      "-XX:+UseSerialGC",
+      "-Xms8m",
+      "-Xmx128m",
+      "-XX:TieredStopAtLevel=1",
+      "--enable-native-access=ALL-UNNAMED"
+    ]
+  }
+}

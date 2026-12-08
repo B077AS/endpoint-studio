@@ -1,0 +1,666 @@
+<script setup lang="ts">
+// Settings: Appearance (as approved in the mockups), Requests, Network, Certificates, Data, Shortcuts, About. Changes apply right away
+// and are saved on this computer.
+import {
+  mdiCertificateOutline,
+  mdiClose,
+  mdiDatabaseOutline,
+  mdiDeleteOutline,
+  mdiFileCertificateOutline,
+  mdiApplicationOutline,
+  mdiBugOutline,
+  mdiDesktopTowerMonitor,
+  mdiFolderOutline,
+  mdiGithub,
+  mdiInformationOutline,
+  mdiLanguageJava,
+  mdiLinux,
+  mdiMicrosoftWindows,
+  mdiOpenInNew,
+  mdiPackageVariantClosed,
+  mdiShieldKeyOutline,
+  mdiTagOutline,
+  mdiKeyboardOutline,
+  mdiKeyOutline,
+  mdiLanConnect,
+  mdiMinus,
+  mdiPaletteOutline,
+  mdiPlus,
+  mdiSwapHorizontal,
+} from '@mdi/js';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { ACCENTS } from '../../accents';
+import { api, type Settings } from '../../api';
+import { toast, toastError, ui } from '../../stores/ui';
+import { saveSettings, ws } from '../../stores/workspace';
+import { adoptSettings, appearance, scheme } from '../../theme';
+import { clone, debounce } from '../../util';
+import Icon from '../ui/Icon.vue';
+import LogoMark from '../ui/LogoMark.vue';
+import Modal from '../ui/Modal.vue';
+import Picker from '../ui/Picker.vue';
+import Segmented from '../ui/Segmented.vue';
+
+const emit = defineEmits<{ 'update:open': [open: boolean] }>();
+
+const SECTIONS = [
+  { id: 'appearance', label: 'Appearance', icon: mdiPaletteOutline },
+  { id: 'requests', label: 'Requests', icon: mdiSwapHorizontal },
+  { id: 'network', label: 'Network & proxy', icon: mdiLanConnect },
+  { id: 'certificates', label: 'Certificates', icon: mdiCertificateOutline },
+  { id: 'data', label: 'Data & history', icon: mdiDatabaseOutline },
+  { id: 'shortcuts', label: 'Shortcuts', icon: mdiKeyboardOutline },
+  { id: 'about', label: 'About', icon: mdiInformationOutline },
+];
+
+const s = reactive<Settings>(clone(ws.settings!));
+const info = ref<{ os: string; java: string; version: string; jolt: string; dataDir: string } | null>(null);
+
+// ---- about
+const REPOSITORY = 'https://github.com/B077AS/endpoint-studio';
+const LINKS = [
+  { icon: mdiGithub, label: 'GitHub', url: REPOSITORY },
+  { icon: mdiPackageVariantClosed, label: 'Releases', url: REPOSITORY + '/releases' },
+  { icon: mdiBugOutline, label: 'Report an issue', url: REPOSITORY + '/issues' },
+];
+const systemRows = computed(() => {
+  const os = info.value?.os ?? '';
+  return [
+    { icon: mdiTagOutline, label: 'Version', value: info.value?.version ?? '', mono: true },
+    { icon: os.startsWith('Windows') ? mdiMicrosoftWindows : os.startsWith('Linux') ? mdiLinux : mdiDesktopTowerMonitor, label: 'Operating system', value: os, mono: false },
+    { icon: mdiLanguageJava, label: 'Java runtime', value: info.value?.java ?? '', mono: false },
+    { icon: mdiApplicationOutline, label: 'Jolt', value: info.value?.jolt ?? '', mono: true },
+    { icon: mdiFolderOutline, label: 'Data folder', value: info.value?.dataDir ?? '', mono: true },
+    { icon: mdiShieldKeyOutline, label: 'Secrets', value: ws.secretsPersistent ? 'OS keystore' : 'Memory only (no OS keystore)', mono: false },
+  ];
+});
+async function openLink(url: string) {
+  try {
+    await api.openExternal(url);
+  } catch (e) {
+    toastError('Could not open the link', e);
+  }
+}
+const proxyPassword = ref('');
+const hasProxyPassword = ref(false);
+
+const persist = debounce(async () => {
+  try {
+    const saved = await saveSettings(clone(s));
+    adoptSettings(saved);
+  } catch (e) {
+    toastError('Could not save the settings', e);
+  }
+}, 300);
+watch(s, persist, { deep: true });
+
+// appearance changes are shown at once, before the save round trip
+watch(() => [s.preference, s.accent, s.density, s.fontSize, s.codeFont, s.coloredMethods], () => {
+  appearance.preference = s.preference;
+  appearance.accent = s.accent;
+  appearance.density = s.density;
+  appearance.fontSize = s.fontSize;
+  appearance.codeFont = s.codeFont;
+  appearance.coloredMethods = s.coloredMethods;
+});
+
+onMounted(async () => {
+  info.value = await api.info().catch(() => null);
+  hasProxyPassword.value = (await api.hasSecret('proxy/password').catch(() => ({ has: false }))).has;
+});
+
+const FONTS = ['JetBrains Mono', 'Cascadia Code', 'Consolas', 'Fira Code', 'Source Code Pro', 'Ubuntu Mono', 'DejaVu Sans Mono', 'monospace'];
+
+const noProxyText = computed({
+  get: () => s.network.noProxy.join('\n'),
+  set: (v) => (s.network.noProxy = v.split('\n').map((x) => x.trim()).filter(Boolean)),
+});
+
+const resolveRows = computed(() => Object.entries(s.network.resolve).map(([host, address]) => ({ host, address })));
+const newResolve = reactive({ host: '', address: '' });
+function addResolve() {
+  if (!newResolve.host.trim() || !newResolve.address.trim()) return;
+  s.network.resolve = { ...s.network.resolve, [newResolve.host.trim().toLowerCase()]: newResolve.address.trim() };
+  newResolve.host = '';
+  newResolve.address = '';
+}
+function removeResolve(host: string) {
+  const next = { ...s.network.resolve };
+  delete next[host];
+  s.network.resolve = next;
+}
+
+async function saveProxyPassword() {
+  await api.setSecret('proxy/password', proxyPassword.value);
+  hasProxyPassword.value = !!proxyPassword.value;
+  proxyPassword.value = '';
+  toast(hasProxyPassword.value ? 'Proxy password saved in the keystore' : 'Proxy password removed');
+}
+
+async function addCaFile() {
+  const { files } = await api.pickFiles('Choose CA certificates (PEM)', true);
+  for (const f of files) if (!s.certificates.caFiles.includes(f.path)) s.certificates.caFiles.push(f.path);
+}
+
+const newCert = reactive({ host: '', certFile: '', keyFile: '', passphrase: '' });
+async function pickCert(which: 'certFile' | 'keyFile') {
+  const { files } = await api.pickFiles(which === 'certFile' ? 'Choose the certificate (.p12, .pfx or PEM)' : 'Choose the private key (PEM)', false);
+  if (files.length) newCert[which] = files[0].path;
+}
+async function addCert() {
+  if (!newCert.host.trim() || !newCert.certFile) {
+    toast('A client certificate needs a host and a certificate file', undefined, true);
+    return;
+  }
+  const host = newCert.host.trim();
+  s.certificates.clients.push({ host, certFile: newCert.certFile, keyFile: newCert.keyFile || null });
+  if (newCert.passphrase) await api.setSecret(`cert/${host}`, newCert.passphrase);
+  Object.assign(newCert, { host: '', certFile: '', keyFile: '', passphrase: '' });
+}
+
+async function clearHistory() {
+  if (!ws.current) return;
+  await api.clearHistory(ws.current.id);
+  toast('History cleared');
+}
+
+async function clearCookies() {
+  if (!ws.current) return;
+  await api.clearCookies(ws.current.id, null);
+  toast('Cookies cleared');
+}
+
+function swatch(key: string) {
+  const a = ACCENTS.find((x) => x.key === key)!;
+  return scheme.value === 'dark' ? a.dark : a.light;
+}
+
+const SHORTCUTS = [
+  ['Send', 'Ctrl Enter'], ['Save', 'Ctrl S'], ['Search and actions', 'Ctrl K'], ['New request', 'Ctrl N'], ['Close request', 'Ctrl W'],
+  ['Focus the URL', 'Ctrl L'], ['Environments', 'Ctrl E'], ['Settings', 'Ctrl ,'], ['Back / forward', 'Alt ← / Alt →'], ['History', 'Ctrl H'],
+  ['Cancel sending', 'Esc'], ['Find in an editor', 'Ctrl F'], ['Fold / unfold', 'Ctrl Shift [ / ]'],
+];
+</script>
+
+<template>
+  <Modal :open="true" title="Settings" width="920px" height="660px" @update:open="(o) => emit('update:open', o)">
+    <div class="layout">
+      <nav class="nav" aria-label="Settings sections">
+        <button v-for="sec in SECTIONS" :key="sec.id" :class="{ on: ui.settingsSection === sec.id }" @click="ui.settingsSection = sec.id"><Icon :path="sec.icon" :size="15" />{{ sec.label }}</button>
+      </nav>
+      <div class="content">
+        <template v-if="ui.settingsSection === 'appearance'">
+          <div class="field-row">
+            <div class="lbl"><span>Theme</span><span class="hint">System follows Windows or your Linux desktop.</span></div>
+            <div class="themes">
+              <button v-for="t in (['system', 'light', 'dark'] as const)" :key="t" class="theme" :class="{ on: s.preference === t }" @click="s.preference = t">
+                <span class="tile" :class="t"><span class="side" /></span>
+                <span>{{ t === 'system' ? 'System' : t === 'light' ? 'Paper' : 'Graphite' }}</span>
+              </button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="lbl"><span>Accent</span><span class="hint">None keeps it black and white. An accent colours Send, focus and selection.</span></div>
+            <div class="swatches">
+              <button v-for="a in ACCENTS" :key="a.key" class="swatch" :class="{ on: s.accent === a.key, none: a.key === 'none' }"
+                      :style="{ background: swatch(a.key) }" :aria-label="a.name" :title="a.name" @click="s.accent = a.key" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="lbl"><span>Density</span><span class="hint">Compact fits more rows in tables and the tree.</span></div>
+            <Segmented v-model="s.density" :options="[{ value: 'compact', label: 'Compact' }, { value: 'comfortable', label: 'Comfortable' }]" />
+          </div>
+          <div class="field-row">
+            <div class="lbl"><span>Text size</span></div>
+            <div class="inline">
+              <button class="btn icon sm" aria-label="Smaller" @click="s.fontSize = Math.max(12, s.fontSize - 1)"><Icon :path="mdiMinus" :size="14" /></button>
+              <span class="size">{{ s.fontSize }} px</span>
+              <button class="btn icon sm" aria-label="Larger" @click="s.fontSize = Math.min(16, s.fontSize + 1)"><Icon :path="mdiPlus" :size="14" /></button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="lbl"><span>Code font</span><span class="hint">For URLs, bodies and responses.</span></div>
+            <div class="inline wrap">
+              <Picker v-model="s.codeFont" :options="FONTS.map((f) => ({ value: f, label: f }))" class="wide" />
+              <label class="row-label"><input v-model="s.wrap" type="checkbox" class="check" /> Wrap long lines</label>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="lbl"><span>Colour</span><span class="hint">Off keeps methods and syntax grey; colour is only used where it means something.</span></div>
+            <label class="row-label"><input v-model="s.coloredMethods" type="checkbox" class="check" /> Colour HTTP methods and syntax</label>
+          </div>
+          <div class="field-row">
+            <div class="lbl"><span>Response position</span><span class="hint">Automatic puts it below on narrow windows.</span></div>
+            <Segmented v-model="s.responsePosition" :options="[{ value: 'auto', label: 'Automatic' }, { value: 'right', label: 'Side by side' }, { value: 'below', label: 'Below' }]" />
+          </div>
+        </template>
+
+        <template v-else-if="ui.settingsSection === 'requests'">
+          <p class="intro">Defaults for every request. A request can override each of them under "Request settings".</p>
+          <div class="field-row"><div class="lbl"><span>Timeout</span><span class="hint">0 waits forever.</span></div>
+            <div class="inline"><input v-model.number="s.requests.timeoutMs" class="field mono num" type="number" min="0" /><span class="faint">ms</span></div></div>
+          <div class="field-row"><div class="lbl"><span>Connect timeout</span></div>
+            <div class="inline"><input v-model.number="s.requests.connectTimeoutMs" class="field mono num" type="number" min="100" /><span class="faint">ms</span></div></div>
+          <div class="field-row"><div class="lbl"><span>Redirects</span></div>
+            <div class="inline wrap">
+              <label class="row-label"><input v-model="s.requests.followRedirects" type="checkbox" class="check" /> Follow</label>
+              <span class="faint">at most</span><input v-model.number="s.requests.maxRedirects" class="field mono num sm" type="number" min="1" max="100" />
+              <label class="row-label"><input v-model="s.requests.keepMethodOnRedirect" type="checkbox" class="check" /> Keep POST on 301/302</label>
+              <label class="row-label"><input v-model="s.requests.forwardAuthOnRedirect" type="checkbox" class="check" /> Keep Authorization on other hosts</label>
+            </div></div>
+          <div class="field-row"><div class="lbl"><span>TLS</span><span class="hint">Turn off verification only for servers you trust.</span></div>
+            <div class="inline wrap">
+              <label class="row-label"><input v-model="s.requests.verifyTls" type="checkbox" class="check" /> Verify certificates</label>
+              <span class="faint">versions</span>
+              <Picker :model-value="s.requests.tlsMin ?? ''" :options="[{ value: '', label: 'Java default' }, ...['TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3'].map((v) => ({ value: v, label: v }))]"
+                      small @update:model-value="(v) => (s.requests.tlsMin = v || null)" />
+              <span class="faint">to</span>
+              <Picker :model-value="s.requests.tlsMax ?? ''" :options="[{ value: '', label: 'Java default' }, ...['TLSv1.2', 'TLSv1.3'].map((v) => ({ value: v, label: v }))]"
+                      small @update:model-value="(v) => (s.requests.tlsMax = v || null)" />
+            </div></div>
+          <div class="field-row"><div class="lbl"><span>HTTP version</span><span class="hint">HTTP/1.1 uses Endpoint Studio's own client (exact bytes and timing).</span></div>
+            <Segmented v-model="s.requests.httpVersion" :options="[{ value: '1.1', label: 'HTTP/1.1' }, { value: '2', label: 'HTTP/2' }]" /></div>
+          <div class="field-row"><div class="lbl"><span>User-Agent</span></div>
+            <input class="field mono wide-field" :value="s.requests.userAgent ?? ''" placeholder="EndpointStudio/0.1" @input="s.requests.userAgent = ($event.target as HTMLInputElement).value || null" /></div>
+          <div class="field-row"><div class="lbl"><span>Behaviour</span></div>
+            <div class="col">
+              <label class="row-label"><input v-model="s.requests.cookieJar" type="checkbox" class="check" /> Send and store cookies (cookie jar)</label>
+              <label class="row-label"><input v-model="s.requests.encodeUrl" type="checkbox" class="check" /> Encode illegal characters in URLs</label>
+              <label class="row-label"><input v-model="s.requests.reuseConnections" type="checkbox" class="check" /> Reuse connections (keep-alive)</label>
+            </div></div>
+          <div class="field-row"><div class="lbl"><span>Largest response body</span><span class="hint">0 = no limit. Big bodies are kept on disk, not in memory.</span></div>
+            <div class="inline"><input v-model.number="s.requests.maxBodyMb" class="field mono num" type="number" min="0" /><span class="faint">MB</span></div></div>
+        </template>
+
+        <template v-else-if="ui.settingsSection === 'network'">
+          <div class="field-row"><div class="lbl"><span>Proxy</span></div>
+            <Segmented v-model="s.network.proxyMode" :options="[{ value: 'none', label: 'None' }, { value: 'system', label: 'System' }, { value: 'manual', label: 'Manual' }]" /></div>
+          <template v-if="s.network.proxyMode === 'manual'">
+            <div class="field-row"><div class="lbl"><span>Type</span></div>
+              <Segmented v-model="s.network.proxyType" :options="[{ value: 'http', label: 'HTTP' }, { value: 'socks5', label: 'SOCKS5' }, { value: 'socks4', label: 'SOCKS4' }]" /></div>
+            <div class="field-row"><div class="lbl"><span>Host and port</span></div>
+              <div class="inline"><input v-model="s.network.proxyHost" class="field mono" placeholder="proxy.example.com" /><input v-model.number="s.network.proxyPort" class="field mono num sm" type="number" /></div></div>
+            <div class="field-row"><div class="lbl"><span>Username</span><span class="hint">Optional.</span></div><input v-model="s.network.proxyUser" class="field mono" /></div>
+            <div class="field-row"><div class="lbl"><span>Password</span><span class="hint">Kept in the OS keystore.</span></div>
+              <div class="inline"><input v-model="proxyPassword" class="field mono" type="password" :placeholder="hasProxyPassword ? 'saved — type to replace' : ''" />
+                <button class="btn" @click="saveProxyPassword">{{ proxyPassword ? 'Save' : hasProxyPassword ? 'Remove' : 'Save' }}</button></div></div>
+            <div v-if="s.network.proxyType !== 'http'" class="field-row"><div class="lbl"><span>DNS</span></div>
+              <label class="row-label"><input v-model="s.network.proxyRemoteDns" type="checkbox" class="check" /> Let the proxy resolve host names</label></div>
+          </template>
+          <div class="field-row"><div class="lbl"><span>No proxy for</span><span class="hint">One per line: hosts, *.example.com, 10.0.0.0/8.</span></div>
+            <textarea v-model="noProxyText" class="field mono" rows="4" /></div>
+          <div class="field-row"><div class="lbl"><span>Host overrides</span><span class="hint">Send a host name to another address, like curl --resolve.</span></div>
+            <div class="col">
+              <div v-for="r in resolveRows" :key="r.host" class="inline"><span class="mono">{{ r.host }}</span><span class="faint">→</span><span class="mono">{{ r.address }}</span>
+                <button class="btn ghost sm icon" aria-label="Remove" @click="removeResolve(r.host)"><Icon :path="mdiClose" :size="12" /></button></div>
+              <div class="inline"><input v-model="newResolve.host" class="field mono" placeholder="api.example.com" /><input v-model="newResolve.address" class="field mono" placeholder="127.0.0.1" />
+                <button class="btn" @click="addResolve"><Icon :path="mdiPlus" :size="14" />Add</button></div>
+            </div></div>
+        </template>
+
+        <template v-else-if="ui.settingsSection === 'certificates'">
+          <div class="field-row"><div class="lbl"><span>Trusted CAs</span><span class="hint">Added to Java's own list, for company or self-signed certificates.</span></div>
+            <div class="col">
+              <div v-for="f in s.certificates.caFiles" :key="f" class="inline"><span class="mono path">{{ f }}</span>
+                <button class="btn ghost sm icon" aria-label="Remove" @click="s.certificates.caFiles = s.certificates.caFiles.filter((x) => x !== f)"><Icon :path="mdiClose" :size="12" /></button></div>
+              <div><button class="btn" @click="addCaFile"><Icon :path="mdiFileCertificateOutline" :size="14" />Add PEM files…</button></div>
+            </div></div>
+          <div class="field-row"><div class="lbl"><span>Client certificates</span><span class="hint">Sent to hosts that ask for one (mutual TLS). A .p12 or .pfx file, or a PEM certificate with its PEM key. Passphrases go to the OS keystore.</span></div>
+            <div class="col">
+              <div v-for="(c, i) in s.certificates.clients" :key="i" class="inline"><span class="mono">{{ c.host }}</span><span class="faint path">{{ c.certFile }}{{ c.keyFile ? ' + ' + c.keyFile : '' }}</span>
+                <button class="btn ghost sm icon" aria-label="Remove" @click="s.certificates.clients.splice(i, 1)"><Icon :path="mdiClose" :size="12" /></button></div>
+              <div class="cert-form">
+                <input v-model="newCert.host" class="field mono" placeholder="api.example.com or *.example.com" aria-label="Host" />
+                <input v-model="newCert.passphrase" class="field mono" type="password" placeholder="Passphrase (if any)" aria-label="Passphrase" />
+                <span />
+                <button class="btn file-btn" :title="newCert.certFile || undefined" @click="pickCert('certFile')">
+                  <Icon :path="mdiFileCertificateOutline" :size="14" />
+                  <span class="ellipsis">{{ newCert.certFile ? newCert.certFile.split(/[\\/]/).pop() : 'Certificate…' }}</span>
+                </button>
+                <button class="btn file-btn" :title="newCert.keyFile || undefined" @click="pickCert('keyFile')">
+                  <Icon :path="mdiKeyOutline" :size="14" />
+                  <span class="ellipsis">{{ newCert.keyFile ? newCert.keyFile.split(/[\\/]/).pop() : 'Private key…' }}</span>
+                </button>
+                <button class="btn primary" @click="addCert"><Icon :path="mdiPlus" :size="14" />Add</button>
+              </div>
+            </div></div>
+        </template>
+
+        <template v-else-if="ui.settingsSection === 'data'">
+          <div class="field-row"><div class="lbl"><span>History</span><span class="hint">Sends kept per workspace.</span></div>
+            <div class="inline"><input v-model.number="s.historyKeep" class="field mono num" type="number" min="10" /><button class="btn" @click="clearHistory"><Icon :path="mdiDeleteOutline" :size="14" />Clear history</button></div></div>
+          <div class="field-row"><div class="lbl"><span>Cookies</span></div><button class="btn" @click="clearCookies"><Icon :path="mdiDeleteOutline" :size="14" />Clear all cookies of this workspace</button></div>
+          <div class="field-row"><div class="lbl"><span>Secrets</span></div>
+            <span :class="ws.secretsPersistent ? 'muted' : 'warn'">{{ ws.secretsPersistent ? 'Secret variables and passwords are kept in the OS keystore.' : `There is no OS keystore (${ws.secretsNote}); secrets are kept until Endpoint Studio closes.` }}</span></div>
+          <div class="field-row"><div class="lbl"><span>Your data</span></div>
+            <span class="muted">Everything stays on this computer: no account, no sync. Use Export to move or back up collections.</span></div>
+        </template>
+
+        <template v-else-if="ui.settingsSection === 'shortcuts'">
+          <table class="shortcuts">
+            <tr v-for="[label, keys] in SHORTCUTS" :key="label"><td>{{ label }}</td><td><kbd>{{ keys }}</kbd></td></tr>
+          </table>
+        </template>
+
+        <template v-else-if="ui.settingsSection === 'about'">
+          <div class="about-head">
+            <LogoMark :size="56" />
+            <div>
+              <div class="about-title"><h3>Endpoint Studio</h3><span v-if="info" class="about-version mono">{{ /^\d/.test(info.version) ? `v${info.version}` : info.version }}</span></div>
+              <p class="muted">A REST and SOAP client that keeps everything on your computer: no account, no subscription, no cloud.</p>
+            </div>
+          </div>
+
+          <h4 class="about-section">System</h4>
+          <div class="about-rows">
+            <div v-for="row in systemRows" :key="row.label" class="about-row">
+              <Icon :path="row.icon" :size="16" /><span class="k">{{ row.label }}</span><span class="v selectable" :class="{ mono: row.mono }" :title="row.value">{{ row.value || '…' }}</span>
+            </div>
+          </div>
+
+          <h4 class="about-section">Links</h4>
+          <div class="about-links">
+            <button v-for="link in LINKS" :key="link.label" class="about-link" :title="link.url" @click="openLink(link.url)">
+              <Icon :path="link.icon" :size="18" /><span>{{ link.label }}</span><Icon :path="mdiOpenInNew" :size="12" class="faint" />
+            </button>
+          </div>
+
+          <p class="about-foot faint">Free and open source under the MIT licence. Built on Jolt and jpack. Public Suffix List by Mozilla (MPL 2.0).</p>
+        </template>
+      </div>
+    </div>
+    <template #footer>
+      <span class="faint small">Changes apply right away and are saved on this computer.</span>
+    </template>
+  </Modal>
+</template>
+
+<style scoped>
+.layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.nav {
+  width: 190px;
+  flex: none;
+  border-right: 1px solid var(--border);
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.nav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 7px 10px;
+  border-radius: var(--radius);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.nav button:hover {
+  color: var(--text);
+}
+.nav button.on {
+  background: var(--bg-selected);
+  color: var(--text);
+}
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 4px 24px 20px;
+}
+.intro {
+  color: var(--text-2);
+  margin: 14px 0 4px;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: start;
+}
+.field-row:last-child {
+  border-bottom: 0;
+}
+.lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 5px;
+}
+.hint {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+.themes {
+  display: flex;
+  gap: 12px;
+}
+.theme {
+  width: 132px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.theme.on {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+.tile {
+  height: 60px;
+  display: flex;
+  border: 1px solid var(--border);
+}
+.tile.light {
+  background: #fff;
+}
+.tile.light .side {
+  width: 30px;
+  background: #fafaf9;
+  border-right: 1px solid #e7e5e4;
+}
+.tile.dark {
+  background: #161616;
+}
+.tile.dark .side {
+  width: 30px;
+  background: #131313;
+  border-right: 1px solid #2a2a2a;
+}
+.tile.system {
+  background: linear-gradient(90deg, #fafaf9 50%, #161616 50%);
+}
+.swatches {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 3px;
+}
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+}
+.swatch.on {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inline.wrap {
+  flex-wrap: wrap;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.size {
+  width: 48px;
+  text-align: center;
+}
+.num {
+  width: 120px;
+}
+.num.sm {
+  width: 80px;
+}
+/* Picker draws its button outside this component's scope */
+:deep(.wide) {
+  min-width: 200px;
+}
+.wide-field {
+  max-width: 360px;
+}
+.path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+}
+/* a button alone in a row is as wide as its text */
+.field-row > .btn {
+  justify-self: start;
+}
+.file-btn {
+  min-width: 0;
+  justify-content: flex-start;
+  font-weight: 400;
+}
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cert-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.shortcuts {
+  margin-top: 14px;
+  border-collapse: collapse;
+}
+.shortcuts td {
+  padding: 6px 24px 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.small {
+  font-size: var(--fs-sm);
+}
+h3 {
+  margin: 16px 0 6px;
+}
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+.about-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.about-title h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.about-version {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  padding: 0 6px;
+}
+.about-section {
+  margin: 24px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.about-rows {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.about-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 12px;
+  color: var(--text-2);
+}
+.about-row + .about-row {
+  border-top: 1px solid var(--border);
+}
+.about-row .k {
+  width: 140px;
+  flex: none;
+  color: var(--text-3);
+}
+.about-row .v {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.about-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: pointer;
+}
+.about-link span {
+  flex: 1;
+  text-align: left;
+}
+.about-link:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+.about-foot {
+  margin-top: 20px;
+  font-size: var(--fs-sm);
+}
+.about-head p {
+  margin: 0;
+}
+</style>

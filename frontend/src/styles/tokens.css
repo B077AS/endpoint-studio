@@ -1,0 +1,115 @@
+/* Design tokens: Paper (light) and Graphite (dark). Every colour in the app comes from here. Flat surfaces, hairline borders,
+   colour only where it means something (errors, warnings, diffs, the environment square, the optional accent).
+   --accent / --on-accent / --focus are set at runtime by theme.ts: with no accent the primary button is the text colour inverted. */
+:root {
+  --font: system-ui, 'Segoe UI', 'Noto Sans', sans-serif;
+  --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', ui-monospace, monospace;
+  --fs: 13px;
+  --fs-sm: 12px;
+  --radius: 4px;
+  --radius-lg: 6px;
+  --row: 30px;
+  --control: 30px;
+
+  --bg: #ffffff;
+  --bg-side: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-field: #ffffff;
+  --bg-hover: #f2f1ef;
+  --bg-selected: #ebe9e6;
+  --bg-subtle: #fafaf9;
+  --bg-code: #fafaf9;
+  --border: #e7e5e4;
+  --border-strong: #d6d3d1;
+  --text: #1c1917;
+  --text-2: #57534e;
+  --text-3: #736d68;
+  --var-bg: #ebe9e6;
+  --var-text: #1c1917;
+  --var-missing: #b42318;
+
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --warn: #9a5b07;
+  --warn-bg: #fffaeb;
+  --ok: #067647;
+  --ok-bg: #ecfdf3;
+
+  --accent: #1c1917;
+  --on-accent: #ffffff;
+  --focus: #57534e;
+  --shadow: 0 12px 40px rgba(16, 24, 40, 0.16);
+  --shadow-menu: 0 6px 18px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --overlay: rgba(20, 22, 26, 0.32);
+
+  /* syntax: grey by default; coloured when the user turns coloured syntax on */
+  --syn-key: var(--text);
+  --syn-string: var(--text-2);
+  --syn-number: var(--text);
+  --syn-literal: var(--text-2);
+  --syn-tag: var(--text);
+  --syn-attr: var(--text-2);
+  --syn-comment: var(--text-3);
+  --syn-punct: var(--text-3);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #161616;
+  --bg-side: #131313;
+  --bg-raised: #1c1c1c;
+  --bg-field: #1c1c1c;
+  --bg-hover: #222222;
+  --bg-selected: #282828;
+  --bg-subtle: #191919;
+  --bg-code: #191919;
+  --border: #2a2a2a;
+  --border-strong: #3b3b3b;
+  --text: #ededed;
+  --text-2: #a3a3a3;
+  --text-3: #8f8f8f;
+  --var-bg: #2a2a2a;
+  --var-text: #ededed;
+  --var-missing: #f2727f;
+
+  --danger: #f2727f;
+  --danger-bg: #2b1a1d;
+  --warn: #e5a54b;
+  --warn-bg: #2a2214;
+  --ok: #6cc17e;
+  --ok-bg: #15291f;
+
+  --accent: #ededed;
+  --on-accent: #161616;
+  --focus: #a3a3a3;
+  --shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --shadow-menu: 0 6px 18px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --overlay: rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-density='compact'] {
+  --row: 26px;
+  --control: 28px;
+}
+
+/* Optional colour for methods and syntax (Settings → Appearance). */
+:root[data-colored='true'] {
+  --syn-key: #2f6feb;
+  --syn-string: #067647;
+  --syn-number: #b54708;
+  --syn-literal: #6a4bc4;
+  --syn-tag: #2f6feb;
+  --syn-attr: #6a4bc4;
+}
+:root[data-colored='true'][data-theme='dark'] {
+  --syn-key: #7aa5ff;
+  --syn-string: #6cc17e;
+  --syn-number: #e5a54b;
+  --syn-literal: #b98cff;
+  --syn-tag: #7aa5ff;
+  --syn-attr: #b98cff;
+}

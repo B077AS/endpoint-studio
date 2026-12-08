@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import { mdiAlertCircleOutline, mdiClose, mdiInformationOutline } from '@mdi/js';
+import { dismissToast, ui } from '../../stores/ui';
+import Icon from '../ui/Icon.vue';
+</script>
+
+<template>
+  <div class="host" aria-live="polite">
+    <TransitionGroup name="slide">
+      <div v-for="t in ui.toasts" :key="t.id" class="note" :class="{ warn: t.warning }" :role="t.warning ? 'alert' : 'status'">
+        <Icon :path="t.warning ? mdiAlertCircleOutline : mdiInformationOutline" :size="18" class="mark" />
+        <div class="msg">
+          <b>{{ t.title }}</b>
+          <span v-if="t.text">{{ t.text }}</span>
+        </div>
+        <button class="btn ghost sm icon" aria-label="Dismiss" @click="dismissToast(t.id)"><Icon :path="mdiClose" :size="14" /></button>
+      </div>
+    </TransitionGroup>
+  </div>
+</template>
+
+<style scoped>
+.host {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 70;
+  pointer-events: none;
+}
+.note {
+  pointer-events: auto;
+  width: 340px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 8px 10px 12px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.mark {
+  margin-top: 1px;
+  color: var(--text-2);
+}
+.warn .mark {
+  color: var(--danger);
+}
+.msg {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  user-select: text;
+}
+.msg b {
+  font-weight: 600;
+}
+.msg span {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.slide-enter-active,
+.slide-leave-active {
+  transition: opacity 0.15s, transform 0.15s;
+}
+.slide-enter-from,
+.slide-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+</style>

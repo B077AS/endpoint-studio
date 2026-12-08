@@ -1,0 +1,276 @@
+# Release pipeline for Endpoint Studio: the app (repo root) and its launcher (launcher/), shipped as a self-updating install built with
+# jpack (https://github.com/B077AS/jpack). The two files people download are EndpointStudio-Setup.exe (Windows) and
+# EndpointStudio.AppImage (Linux).
+# Everything else on the release is what installed copies update from.
+#
+# Release flow (publish a GitHub release with a tag such as v0.2.0; the leading "v" is stripped):
+#   One job per platform, because jpack builds for the machine it runs on (the Java runtime is made with that machine's jlink and
+#   the stub it ships is native). Each job
+#     1. sets the Maven version from the tag (the tag is the single source of truth; jpack versions the release with it),
+#     2. takes the Endpoint Studio jar and the launcher jar built once by the `jars` job,
+#     3. runs `jpack:package` over them (-Pjpack -Djpack.jar=...): a jlink runtime shared by launcher and app, the install folder
+#        and the release files,
+#     4. wraps the install folder into the download: EndpointStudio-Setup.exe (Inno Setup) on Windows, EndpointStudio.AppImage (built by jpack
+#        itself, with its block index) on Linux,
+#     5. attaches everything to the release.
+#
+#   Installed copies update from releases/latest/download/ (updateUrl in src/jpack/jpack.json): the stub fetches
+#   jpack-<platform>.json and then only the parts (jars, runtime, launcher, stub) whose hash changed. So EVERY release must carry
+#   ALL files of target/jpack/release/, changed or not (a user who skipped a version needs whatever changed since theirs). The
+#   manifest is uploaded LAST: the parts it names must exist before anyone can see it.
+#
+# Manual flow (Actions tab -> Run workflow, tag = an existing release, e.g. v0.2.0):
+#   Rebuilds both platforms from that tag's source and replaces their assets on the release. Use it when a job failed or an asset
+#   is missing.
+
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag (e.g. v0.2.0): rebuilds the Windows and Linux assets from that tag and replaces them on the release"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  MIN_JAVA: "25.0.5.1"
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - name: Resolve the version from the release tag
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+          else
+            TAG="${{ inputs.tag }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  # The Endpoint Studio jar is platform independent (the Windows and the Linux Jolt backends and the built page are side by side in it), so
+  # it is built ONCE here and both platform jobs package this same file: two builds would give two jars that are not byte-identical,
+  # and with them two different "app" parts on the release. The launcher is the same: one jar for both systems.
+  jars:
+    name: Endpoint Studio and launcher jars (built once)
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: "25"
+          cache: maven
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the page
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Set the version from the tag
+        run: mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      # The tests are not run here (as in Parsel): they run with mvn test before a release is tagged.
+      - name: Build the Endpoint Studio jar
+        run: mvn -B -ntp clean package -DskipTests
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: app-jar
+          path: target/endpoint-studio-${{ needs.version.outputs.version }}.jar
+          if-no-files-found: error
+
+      # The launcher's version is deliberately NOT bumped (the versions:set above does not touch launcher/), so the launcher part
+      # keeps its hash and installed copies do not download it again until the launcher changes.
+      - name: Build the launcher jar
+        run: mvn -B -ntp -f launcher/pom.xml clean package
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: launcher-jar
+          path: launcher/target/endpoint-studio-launcher.jar
+          if-no-files-found: error
+
+  windows:
+    name: Windows (EndpointStudio-Setup.exe + update files)
+    needs: [version, jars]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # A manual run rebuilds a release and replaces what is on it; a normal run only skips identical files.
+      REPLACE_EXISTING: ${{ github.event_name == 'workflow_dispatch' }}
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: "25"
+          cache: maven
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: app-jar
+          path: prebuilt
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: launcher-jar
+          path: launcher/target
+
+      - name: Set the version from the tag
+        run: mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      - name: Build the jpack release (packages the jars built above)
+        run: mvn -B -ntp package -Pjpack -DskipTests -Djpack.jar=prebuilt/endpoint-studio-$VERSION.jar
+
+      - name: Check the release files
+        run: |
+          ls -l target/jpack/release
+          test -s target/jpack/release/jpack-windows-x64.json
+          test -d target/jpack/image/windows-x64
+          # The two jars are published as they are (rawParts in jpack.json), not as zips.
+          test -s "target/jpack/release/endpoint-studio-$VERSION.jar"
+          test -s target/jpack/release/endpoint-studio-launcher.jar
+          grep -q '"packed": false' target/jpack/release/jpack-windows-x64.json
+          # The packaged runtime must hold every JDK module Endpoint Studio needs (modules in src/jpack/jpack.json is a hand-kept list,
+          # because jdeps cannot see TLS curves or extra response charsets). A missing one only shows at run time as a NoClassDefFoundError.
+          need=$(jdeps --multi-release 25 --ignore-missing-deps --print-module-deps "prebuilt/endpoint-studio-$VERSION.jar" | tr ',' '\n')
+          have=$(target/jpack/image/windows-x64/runtime/bin/java.exe --list-modules | sed 's/@.*//')
+          for m in $need; do
+            echo "$have" | grep -qx "$m" || { echo "the runtime is missing $m: add it to modules in src/jpack/jpack.json"; exit 1; }
+          done
+          runtime_version=$(sed -n 's/^JAVA_VERSION="\(.*\)"$/\1/p' target/jpack/image/windows-x64/runtime/release)
+          echo "bundled Java runtime: $runtime_version"
+          [ "$(printf '%s\n%s\n' "$MIN_JAVA" "$runtime_version" | sort -V | head -n1)" = "$MIN_JAVA" ] || { echo "the bundled runtime is $runtime_version, older than $MIN_JAVA"; exit 1; }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $repo = (Get-Location).Path
+          $fileVersion = ($env:VERSION -split '[-+]')[0]
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
+            "/DAppVersion=$env:VERSION" `
+            "/DFileVersion=$fileVersion" `
+            "/DImageDir=$repo\target\jpack\image\windows-x64" `
+            "/DOutputDir=$repo\target\installer" `
+            "$repo\packaging\windows\endpointstudio.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+      - name: Upload to the release
+        run: |
+          # Parts first, the manifest last (see the header).
+          bash .github/scripts/upload-parts.sh target/jpack/release
+          # The installer has no version in its name, so releases/latest/download/EndpointStudio-Setup.exe never changes.
+          gh release upload "$TAG" target/installer/EndpointStudio-Setup.exe --clobber -R "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" target/jpack/release/jpack-windows-x64.json --clobber -R "$GITHUB_REPOSITORY"
+
+  linux:
+    name: Linux (EndpointStudio.AppImage + update files)
+    needs: [version, jars]
+    # The oldest Ubuntu GitHub still offers: the bundled Java runtime and the stub need a glibc no newer than the users'.
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPLACE_EXISTING: ${{ github.event_name == 'workflow_dispatch' }}
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: "25"
+          cache: maven
+
+      # appimagetool is itself an AppImage; jpack runs it with --appimage-extract-and-run, so no FUSE is needed. Pinned to a release
+      # and checked against its SHA-256 (as in jpack's own workflow, Parsel's and QueryExe's).
+      - name: Get appimagetool
+        run: |
+          set -eu
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" | sha256sum -c -
+          chmod +x appimagetool
+          echo "APPIMAGETOOL=$PWD/appimagetool" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: app-jar
+          path: prebuilt
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: launcher-jar
+          path: launcher/target
+
+      - name: Set the version from the tag
+        run: mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      - name: Build the jpack release (packages the jars built above)
+        run: mvn -B -ntp package -Pjpack -DskipTests -Djpack.jar=prebuilt/endpoint-studio-$VERSION.jar
+
+      - name: Check the release files
+        run: |
+          ls -l target/jpack/release
+          test -s target/jpack/release/jpack-linux-x64.json
+          test -s "target/jpack/release/endpoint-studio-$VERSION.jar"
+          test -s target/jpack/release/endpoint-studio-launcher.jar
+          grep -q '"packed": false' target/jpack/release/jpack-linux-x64.json
+          need=$(jdeps --multi-release 25 --ignore-missing-deps --print-module-deps "prebuilt/endpoint-studio-$VERSION.jar" | tr ',' '\n')
+          have=$(target/jpack/image/linux-x64/runtime/bin/java --list-modules | sed 's/@.*//')
+          for m in $need; do
+            echo "$have" | grep -qx "$m" || { echo "the runtime is missing $m: add it to modules in src/jpack/jpack.json"; exit 1; }
+          done
+          runtime_version=$(sed -n 's/^JAVA_VERSION="\(.*\)"$/\1/p' target/jpack/image/linux-x64/runtime/release)
+          echo "bundled Java runtime: $runtime_version"
+          [ "$(printf '%s\n%s\n' "$MIN_JAVA" "$runtime_version" | sort -V | head -n1)" = "$MIN_JAVA" ] || { echo "the bundled runtime is $runtime_version, older than $MIN_JAVA"; exit 1; }
+          test -s target/jpack/release/EndpointStudio.AppImage
+          test -s target/jpack/release/EndpointStudio.AppImage.blocks
+
+      - name: Upload to the release
+        run: |
+          # Parts first, the manifest last. The AppImage has no version in its name (appImageName in jpack.json), so it is both what
+          # the manifest names for in-place AppImage updates and the stable releases/latest/download/EndpointStudio.AppImage link; its block
+          # index goes with it.
+          bash .github/scripts/upload-parts.sh target/jpack/release
+          gh release upload "$TAG" target/jpack/release/jpack-linux-x64.json --clobber -R "$GITHUB_REPOSITORY"

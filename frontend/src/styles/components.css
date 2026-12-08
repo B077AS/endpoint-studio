@@ -1,0 +1,398 @@
+/* Shared building blocks. Component-specific layout lives in each component's <style scoped>. */
+
+/* ---------------------------------------------------------------- buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control);
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.btn:hover {
+  background: var(--bg-hover);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--accent) 86%, var(--bg));
+}
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+}
+.btn.ghost:hover {
+  background: var(--bg-hover);
+}
+.btn.icon {
+  width: var(--control);
+  padding: 0;
+}
+.btn.sm {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+}
+.btn.sm.icon {
+  width: 24px;
+  padding: 0;
+}
+.btn.danger-text {
+  color: var(--danger);
+}
+
+/* a quiet text button ("Bulk edit", "Show", "Change") */
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text-2);
+  cursor: pointer;
+  font-size: var(--fs-sm);
+}
+.link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- fields */
+.field {
+  height: var(--control);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-field);
+  color: var(--text);
+  padding: 0 9px;
+  font: inherit;
+  min-width: 0;
+}
+.field:focus {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.field::placeholder {
+  color: var(--text-3);
+}
+textarea.field {
+  height: auto;
+  padding: 7px 9px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.field.mono {
+  font-family: var(--mono);
+}
+
+.check {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+label.row-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- segmented control */
+/* as wide as its buttons, also inside a grid or a column (never stretched across the row) */
+.seg {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  justify-self: start;
+  align-self: start;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg-raised);
+  flex: none;
+}
+.seg button {
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: none;
+  height: calc(var(--control) - 2px);
+  padding: 0 11px;
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.seg button:last-child {
+  border-right: 0;
+}
+.seg button:hover {
+  color: var(--text);
+}
+.seg button[aria-pressed='true'],
+.seg button[data-state='on'] {
+  background: var(--bg-selected);
+  color: var(--text);
+}
+.seg.sm button {
+  height: 22px;
+  padding: 0 8px;
+}
+
+/* ---------------------------------------------------------------- tables (key/value) */
+.grid-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: calc(var(--fs) - 0.5px);
+  background: var(--bg);
+}
+.grid-row {
+  display: grid;
+  align-items: stretch;
+  border-top: 1px solid var(--border);
+  min-height: var(--row);
+}
+.grid-row:first-child {
+  border-top: 0;
+}
+.grid-row.head {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  min-height: 26px;
+  background: var(--bg-subtle);
+}
+.grid-row > * {
+  min-width: 0;
+}
+.grid-cell {
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  border-left: 1px solid var(--border);
+  min-width: 0;
+}
+.grid-cell:first-child {
+  border-left: 0;
+}
+.grid-cell input.cell-input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  height: 100%;
+  min-height: calc(var(--row) - 2px);
+}
+.grid-cell input.cell-input::placeholder {
+  color: var(--text-3);
+}
+.grid-row.off {
+  color: var(--text-3);
+}
+.grid-row:focus-within {
+  background: var(--bg-subtle);
+}
+
+/* ---------------------------------------------------------------- misc */
+kbd {
+  font: 11px var(--font);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 0 4px;
+  color: var(--text-3);
+  background: var(--bg);
+}
+
+/* a variable inside text: a small grey box, never braces in colour */
+.var {
+  background: var(--var-bg);
+  color: var(--var-text);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.var.missing {
+  color: var(--var-missing);
+  text-decoration: underline dotted;
+}
+
+.method {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+:root[data-colored='true'] .method.GET {
+  color: #2f7d3f;
+}
+:root[data-colored='true'] .method.POST {
+  color: #b54708;
+}
+:root[data-colored='true'] .method.PUT {
+  color: #2f6feb;
+}
+:root[data-colored='true'] .method.PATCH {
+  color: #6a4bc4;
+}
+:root[data-colored='true'] .method.DELETE {
+  color: #b42318;
+}
+:root[data-colored='true'][data-theme='dark'] .method.GET {
+  color: #6cc17e;
+}
+:root[data-colored='true'][data-theme='dark'] .method.POST {
+  color: #e5a54b;
+}
+:root[data-colored='true'][data-theme='dark'] .method.PUT {
+  color: #7aa5ff;
+}
+:root[data-colored='true'][data-theme='dark'] .method.PATCH {
+  color: #b98cff;
+}
+:root[data-colored='true'][data-theme='dark'] .method.DELETE {
+  color: #f2727f;
+}
+
+.env-square {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  flex: none;
+  display: inline-block;
+}
+
+.empty-note {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  padding: 10px 0;
+}
+
+.status-code.err {
+  color: var(--danger);
+}
+.status-code.warn {
+  color: var(--warn);
+}
+
+/* Reka popovers: a floating panel with controls */
+.popover {
+  z-index: 60;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+  padding: 8px;
+  color: var(--text);
+  font-size: var(--fs);
+}
+/* Menus (context menus, dropdowns, the option list of a combobox): compact, near-square, never narrower than the box that opened them */
+.menu {
+  z-index: 60;
+  min-width: max(160px, var(--reka-dropdown-menu-trigger-width, 0px));
+  max-height: var(--reka-dropdown-menu-content-available-height, 70vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  box-shadow: var(--shadow-menu);
+  padding: 3px;
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 2px;
+  cursor: default;
+  outline: none;
+  user-select: none;
+  white-space: nowrap;
+}
+/* the option list of a box (Picker, Combobox): rows run edge to edge with square corners */
+.menu.flat .menu-item {
+  border-radius: 0;
+}
+.menu-item .i {
+  flex: none;
+  color: var(--text-2);
+}
+/* the row under the mouse or the keyboard: the accent, tinted (with no accent chosen it is a neutral grey) */
+.menu-item[data-highlighted] {
+  background: color-mix(in srgb, var(--accent) 30%, var(--bg-raised));
+}
+.menu-item[data-highlighted] .i {
+  color: var(--text);
+}
+/* the chosen option: accent text and weight, never a tick */
+.menu-item.on,
+.menu-item[data-state='checked'] {
+  color: color-mix(in srgb, var(--accent) 80%, var(--text));
+  font-weight: 600;
+}
+.menu-item.on .i,
+.menu-item[data-state='checked'] .i {
+  color: inherit;
+}
+.menu-item[data-disabled] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.menu-item .shortcut {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 11px;
+  padding-left: 20px;
+}
+.menu-item.danger,
+.menu-item.danger .i {
+  color: var(--danger);
+}
+.menu-item.danger[data-highlighted] {
+  background: color-mix(in srgb, var(--danger) 16%, var(--bg-raised));
+}
+.menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 0;
+}
+.menu-label {
+  padding: 4px 8px 2px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* the divider between parts of a line ("4 checks | all passed"): a thin vertical rule, never a dot */
+.vsep {
+  display: inline-block;
+  width: 1px;
+  height: 0.95em;
+  margin: 0 8px;
+  background: var(--border-strong);
+  vertical-align: -0.12em;
+  flex: none;
+}
