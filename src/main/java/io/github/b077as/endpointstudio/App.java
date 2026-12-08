@@ -126,8 +126,13 @@ public final class App {
             options = options.withTitleBarScheme("dark".equals(saved.scheme()) ? ColorScheme.DARK : ColorScheme.LIGHT)
                     .withBackgroundColor(saved.backgroundRgb());
         }
+        // The window appears at once with the shell's outline drawn by the OS; window.ready (show()) puts the page in its place.
+        options = options.withPlaceholder(Skeleton.of(saved, SHOW_ANYWAY_AFTER));
         WebWindow window = app.createWindow(options);
         main = window;
+        if (window.isShowingPlaceholder()) {
+            OnScreen.announce(app);
+        }
         AtomicBoolean shown = new AtomicBoolean();
         showAnywayLater(window, shown);
         window.setInitScript(BOOT_SCRIPT, bootScript(saved));
