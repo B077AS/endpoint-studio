@@ -202,10 +202,16 @@ export interface Cookie {
   created: number;
 }
 
+export type VariableHome = 'environment' | 'collection' | 'globals';
+
 export interface VisibleVariable {
   name: string;
   value: string;
+  /** display name of the scope: the environment's or collection's name, or "Globals" */
   scope: string;
+  kind: VariableHome;
+  /** the environment, collection or workspace the variable is stored in */
+  ownerId: string;
   secret: boolean;
   shadowed: boolean;
 }

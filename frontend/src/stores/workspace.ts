@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
-import { api, type Environment, type Settings, type Workspace } from '../api';
+import { api, type Environment, type Settings, type Variable, type VariableHome, type Workspace } from '../api';
+import { normalizeContainer } from '../model';
 import { toastError } from './ui';
 
 // The current workspace, its environments and the active one, and the saved settings.
@@ -12,6 +13,8 @@ export const ws = reactive({
   settings: (window.__STUDIO__?.settings ?? null) as Settings | null,
   secretsPersistent: true,
   secretsNote: '',
+  /** bumped whenever a variable is set from outside the Environments/Collection modals, so open pages reload what they see */
+  varsVersion: 0,
 });
 
 export function currentId(): string {
@@ -68,4 +71,34 @@ export async function saveSettings(next: Settings): Promise<Settings> {
   const { settings } = await api.saveSettings(next);
   ws.settings = settings;
   return settings;
+}
+
+/** Sets one variable where it lives (or adds it there), keeping its secret flag and description. Used by the variable hover card. */
+export async function setVariable(home: VariableHome, ownerId: string, name: string, value: string): Promise<void> {
+  const put = (list: Variable[]): Variable[] => {
+    const out = list.map((v) => ({ ...v }));
+    const hit = out.find((v) => v.key === name);
+    if (hit) {
+      hit.value = value;
+      hit.enabled = true;
+    } else out.push({ key: name, value, enabled: true, secret: false, description: '' });
+    return out;
+  };
+  if (home === 'environment') {
+    const env = ws.environments.find((e) => e.id === ownerId);
+    if (!env) throw new Error('That environment no longer exists');
+    const saved = await api.updateEnvironment({ id: env.id, name: env.name, color: env.color, isProtected: env.isProtected, variables: put(env.variables) });
+    ws.environments = ws.environments.map((e) => (e.id === saved.id ? saved : e));
+  } else if (home === 'globals') {
+    if (!ws.current) throw new Error('No workspace is loaded');
+    const saved = await api.setGlobals(ws.current.id, put(ws.current.globals));
+    ws.current = saved;
+    ws.list = ws.list.map((w) => (w.id === saved.id ? saved : w));
+  } else {
+    const item = await api.item(ownerId);
+    const spec = normalizeContainer(item.draft ?? item.data);
+    spec.variables = put(spec.variables);
+    await api.commit(ownerId, spec);
+  }
+  ws.varsVersion++;
 }
