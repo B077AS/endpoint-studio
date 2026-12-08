@@ -232,9 +232,9 @@ kbd {
   border-radius: 3px;
   padding: 0 3px;
 }
+/* not defined in any scope: amber text in the same box, no underline (hovering it in the URL offers to set it) */
 .var.missing {
   color: var(--var-missing);
-  text-decoration: underline dotted;
 }
 
 .method {

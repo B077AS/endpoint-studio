@@ -434,17 +434,34 @@ public final class Studio implements AutoCloseable {
                 collection = null;
             }
         }
+        // same order as scopes(): environment, collection, globals; each tagged with where it is stored so the page can edit it in place
+        record Owned(String kind, String ownerId, VariableResolver.Scope scope) {}
+        List<Owned> owned = new ArrayList<>();
+        if (environmentId != null) {
+            try {
+                Records.Environment env = environments.get(environmentId);
+                owned.add(new Owned("environment", env.id(), scope(env.name(), env.variables())));
+            } catch (io.github.b077as.endpointstudio.store.NotFoundException gone) {
+                // deleted meanwhile
+            }
+        }
+        if (collection != null) {
+            owned.add(new Owned("collection", collection.id(), scope(collection.name(), collectionVariables(collection))));
+        }
+        owned.add(new Owned("globals", workspaceId, scope("Globals", workspaces.get(workspaceId).globals())));
         JsonArray out = new JsonArray();
         Set<String> seen = new HashSet<>();
-        for (VariableResolver.Scope scope : scopes(workspaceId, collection, environmentId, null)) {
-            scope.values().forEach((k, v) -> {
-                JsonObject o = new JsonObject();
-                o.addProperty("name", k);
-                o.addProperty("value", v);
-                o.addProperty("scope", scope.name());
-                o.addProperty("secret", scope.secrets().contains(k));
-                o.addProperty("shadowed", !seen.add(k));
-                out.add(o);
+        for (Owned o : owned) {
+            o.scope().values().forEach((k, v) -> {
+                JsonObject j = new JsonObject();
+                j.addProperty("name", k);
+                j.addProperty("value", v);
+                j.addProperty("scope", o.scope().name());
+                j.addProperty("kind", o.kind());
+                j.addProperty("ownerId", o.ownerId());
+                j.addProperty("secret", o.scope().secrets().contains(k));
+                j.addProperty("shadowed", !seen.add(k));
+                out.add(j);
             });
         }
         return out;

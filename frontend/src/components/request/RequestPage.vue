@@ -3,7 +3,7 @@
 // when closed; sections not used yet are offered as "+ …" links at the bottom. The response sits on the right or below.
 import { mdiCodeTags, mdiPlus, mdiTableEdit, mdiTextBoxEditOutline } from '@mdi/js';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { api, type Auth, type ContainerSpec } from '../../api';
+import { api, type Auth, type ContainerSpec, type VisibleVariable } from '../../api';
 import { authLabel, bodyLabel, COMMON_HEADERS, looksLikeCurl, normalizeContainer, syncPathVars } from '../../model';
 import { cancel, isDirty, save, send, type OpenDoc } from '../../stores/editor';
 import { breadcrumb } from '../../stores/tree';
@@ -32,15 +32,15 @@ const bulkQuery = ref(false);
 const bulkHeaders = ref(false);
 
 // ---- what the request inherits and which variables exist
-const parents = ref<{ name: string; spec: ContainerSpec }[]>([]);
-const variables = ref<{ name: string; scope: string }[]>([]);
+const parents = ref<{ id: string; kind: string; name: string; spec: ContainerSpec }[]>([]);
+const variables = ref<VisibleVariable[]>([]);
 
 async function loadContext() {
   parents.value = [];
   if (props.doc.itemId) {
     try {
       const { items } = await api.ancestors(props.doc.itemId);
-      parents.value = items.map((i) => ({ name: i.name, spec: normalizeContainer(i.draft ?? i.data) }));
+      parents.value = items.map((i) => ({ id: i.id, kind: i.kind, name: i.name, spec: normalizeContainer(i.draft ?? i.data) }));
     } catch {
       // the item may have just been deleted
     }
@@ -52,7 +52,7 @@ async function loadVariables() {
   if (!ws.current) return;
   try {
     const { variables: list } = await api.visibleVariables(ws.current.id, props.doc.itemId, ws.activeEnvId);
-    variables.value = list.filter((v) => !v.shadowed).map((v) => ({ name: v.name, scope: v.scope }));
+    variables.value = list.filter((v) => !v.shadowed);
   } catch {
     variables.value = [];
   }
@@ -61,9 +61,20 @@ async function loadVariables() {
 watch(() => props.doc.key, loadContext, { immediate: true });
 watch(() => ws.activeEnvId, loadVariables);
 watch(() => ws.environments, loadVariables, { deep: true });
+watch(() => ws.varsVersion, loadVariables);
 
 const variableNames = computed(() => variables.value.map((v) => v.name));
-const knownVariables = computed(() => new Set(variableNames.value));
+const knownVariables = computed(() => new Map(variables.value.map((v) => [v.name, v])));
+/** where a variable that is not defined yet can be saved: the active environment, the collection, the workspace globals */
+const variableHomes = computed(() => {
+  const out: { kind: 'environment' | 'collection' | 'globals'; id: string; label: string }[] = [];
+  const env = ws.environments.find((e) => e.id === ws.activeEnvId);
+  if (env) out.push({ kind: 'environment', id: env.id, label: env.name });
+  const coll = parents.value[0];
+  if (coll?.kind === 'collection') out.push({ kind: 'collection', id: coll.id, label: coll.name });
+  if (ws.current) out.push({ kind: 'globals', id: ws.current.id, label: 'Globals' });
+  return out;
+});
 const completionNames = computed(() => [...variableNames.value, '$guid', '$timestamp', '$isoTimestamp', '$randomInt', '$randomEmail', '$randomUUID', '$randomFullName']);
 
 const inheritedAuth = computed<{ from: string; type: string } | null>(() => {
@@ -176,7 +187,7 @@ defineExpose({ focusUrl: () => urlBar.value?.focus() });
           <span v-if="doc.response" class="state"><span class="vsep" aria-hidden="true" />sent {{ relativeTime(doc.response.startedAt) }}</span>
           <button class="link code-link" title="This request as cURL, Python, JavaScript…" @click="openModal('code')"><Icon :path="mdiCodeTags" :size="14" />Code</button>
         </div>
-        <UrlBar ref="urlBar" :spec="spec" :sending="doc.sending" :dirty="dirty || !doc.itemId" :known-variables="knownVariables"
+        <UrlBar ref="urlBar" :spec="spec" :sending="doc.sending" :dirty="dirty || !doc.itemId" :known-variables="knownVariables" :variable-homes="variableHomes"
                 @send="send(doc)" @cancel="cancel(doc)" @save="save(doc)" @paste="onPaste" />
       </div>
 

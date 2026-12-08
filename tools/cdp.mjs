@@ -8,6 +8,7 @@
 //   node tools/cdp.mjs type "<css selector>" "text"
 //   node tools/cdp.mjs key "Enter" [ctrl]
 //   node tools/cdp.mjs drag x1 y1 x2 y2          (a real mouse drag, in CSS pixels)
+//   node tools/cdp.mjs hover x y                 (moves the real mouse pointer there, in CSS pixels)
 //   node tools/cdp.mjs rclick "<css selector>"   (a real right click on the element's centre)
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -87,6 +88,10 @@ try {
     }
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x2, y: y2, button: 'left', buttons: 0, clickCount: 1 });
     console.log(`dragged ${x1},${y1} -> ${x2},${y2}`);
+  } else if (cmd === 'hover') {
+    const [x, y] = args.map(Number);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    console.log('moved to ' + x + ',' + y);
   } else if (cmd === 'rclick') {
     const r = await evaluate(`(() => {
       const e = document.querySelector(${JSON.stringify(args[0])});

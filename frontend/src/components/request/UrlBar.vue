@@ -2,14 +2,15 @@
 // Method (or SOAP version), the URL with its variables in grey boxes, Send/Cancel and Save. What is typed after "?" becomes rows of the
 // query table and the table writes back into the URL, so both always agree.
 import { mdiContentSaveOutline } from '@mdi/js';
-import { computed, ref, watch } from 'vue';
-import type { RequestSpec } from '../../api';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import type { RequestSpec, VisibleVariable } from '../../api';
 import { applyTypedUrl, displayUrl, METHODS } from '../../model';
 import Icon from '../ui/Icon.vue';
 import Picker from '../ui/Picker.vue';
 import { promptDialog } from '../../stores/ui';
+import VariableCard, { type Home } from './VariableCard.vue';
 
-const props = defineProps<{ spec: RequestSpec; sending: boolean; dirty: boolean; knownVariables: Set<string> }>();
+const props = defineProps<{ spec: RequestSpec; sending: boolean; dirty: boolean; knownVariables: Map<string, VisibleVariable>; variableHomes: Home[] }>();
 const emit = defineEmits<{ send: []; cancel: []; save: []; paste: [text: string, event: ClipboardEvent] }>();
 
 const input = ref<HTMLInputElement | null>(null);
@@ -34,6 +35,103 @@ function onInput(e: Event) {
 
 function syncScroll() {
   if (mirror.value && input.value) mirror.value.scrollLeft = input.value.scrollLeft;
+  if (card.value && !pinned.value) closeCard();
+}
+
+// ---- the hover card: rest the pointer on a {{variable}} (or press Ctrl Space with the caret in one) to see, set or change its value
+const varSpans = new Map<number, HTMLElement>();
+const card = ref<{ index: number; name: string; left: number; top: number } | null>(null);
+const cardEl = ref<HTMLElement | null>(null);
+/** once the card is clicked into it stays until Esc, a click elsewhere, or a save */
+const pinned = ref(false);
+let openTimer = 0;
+let closeTimer = 0;
+
+function varAt(clientX: number): number | null {
+  for (const [i, el] of varSpans) {
+    const r = el.getBoundingClientRect();
+    if (clientX >= r.left && clientX <= r.right) return i;
+  }
+  return null;
+}
+
+function showCard(index: number, focus: boolean) {
+  const el = varSpans.get(index);
+  const wrap = el?.closest('.url-wrap');
+  const part = parts.value[index];
+  if (!el || !wrap || !part?.variable) return;
+  const r = el.getBoundingClientRect();
+  const w = wrap.getBoundingClientRect();
+  const left = Math.max(8, Math.min(Math.max(r.left, w.left), window.innerWidth - 328));
+  card.value = { index, name: part.variable, left, top: w.bottom + 4 };
+  pinned.value = focus;
+}
+
+function onPointerMove(e: MouseEvent) {
+  if (pinned.value) return;
+  const i = varAt(e.clientX);
+  clearTimeout(openTimer);
+  if (i === null) {
+    scheduleClose();
+    return;
+  }
+  clearTimeout(closeTimer);
+  if (card.value?.index === i) return;
+  // switching between variables while a card is up is instant; the first one waits a moment so passing over does not flash it
+  if (card.value) showCard(i, false);
+  else openTimer = window.setTimeout(() => showCard(i, false), 350);
+}
+
+function scheduleClose() {
+  clearTimeout(openTimer);
+  if (!card.value || pinned.value) return;
+  clearTimeout(closeTimer);
+  closeTimer = window.setTimeout(closeCard, 250);
+}
+
+function keepCard() {
+  clearTimeout(closeTimer);
+}
+
+function closeCard() {
+  clearTimeout(openTimer);
+  clearTimeout(closeTimer);
+  const wasPinned = pinned.value;
+  card.value = null;
+  pinned.value = false;
+  if (wasPinned) input.value?.focus();
+}
+
+function onOutside(e: PointerEvent) {
+  if (card.value && cardEl.value && !cardEl.value.contains(e.target as Node)) {
+    pinned.value = false;
+    card.value = null;
+  }
+}
+document.addEventListener('pointerdown', onOutside, true);
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onOutside, true);
+  clearTimeout(openTimer);
+  clearTimeout(closeTimer);
+});
+
+/** Ctrl Space with the caret inside a {{variable}} opens its card from the keyboard. */
+function onCtrlSpace() {
+  const caret = input.value?.selectionStart ?? -1;
+  let at = 0;
+  for (let i = 0; i < parts.value.length; i++) {
+    const p = parts.value[i];
+    if (p.variable && caret > at && caret < at + p.text.length) {
+      showCard(i, true);
+      return;
+    }
+    at += p.text.length;
+  }
+}
+
+function setSpan(i: number, el: unknown) {
+  if (el instanceof HTMLElement) varSpans.set(i, el);
+  else varSpans.delete(i);
 }
 
 /** The URL split into plain text and {{variables}}, for the highlight layer under the input. */
@@ -87,10 +185,10 @@ defineExpose({ focus: () => input.value?.focus() });
         @update:model-value="(v) => (v === '__custom' ? customMethod() : (spec.method = v))"
       />
     </template>
-    <div class="url-wrap">
+    <div class="url-wrap" @mousemove="onPointerMove" @mouseleave="scheduleClose">
       <div ref="mirror" class="mirror mono" aria-hidden="true">
         <template v-for="(p, i) in parts" :key="i">
-          <span v-if="p.variable" class="var" :class="{ missing: !knownVariables.has(p.variable) && !p.variable.startsWith('$') }">{{ p.text }}</span>
+          <span v-if="p.variable" :ref="(el) => setSpan(i, el)" class="var" :class="{ missing: !knownVariables.has(p.variable) && !p.variable.startsWith('$'), hot: card?.index === i }">{{ p.text }}</span>
           <span v-else>{{ p.text }}</span>
         </template>
       </div>
@@ -105,9 +203,23 @@ defineExpose({ focus: () => input.value?.focus() });
         @input="onInput"
         @scroll="syncScroll"
         @keydown.enter.exact.prevent="emit('send')"
+        @keydown.ctrl.space.prevent="onCtrlSpace"
         @paste="(e) => emit('paste', e.clipboardData?.getData('text') ?? '', e)"
       />
     </div>
+    <Teleport to="body">
+      <div v-if="card" ref="cardEl" class="var-card-host" @mouseenter="keepCard" @mouseleave="scheduleClose" @focusin="pinned = true">
+        <VariableCard
+          :key="card.name"
+          :name="card.name"
+          :info="knownVariables.get(card.name)"
+          :homes="variableHomes"
+          :autofocus="pinned"
+          :style="{ left: card.left + 'px', top: card.top + 'px' }"
+          @close="closeCard"
+        />
+      </div>
+    </Teleport>
     <button v-if="!sending" class="btn primary send" title="Send (Ctrl Enter)" @click="emit('send')">Send</button>
     <button v-else class="btn send" title="Cancel (Esc)" @click="emit('cancel')">Cancel</button>
     <button class="btn icon" :class="{ dirty }" :title="dirty ? 'Save (Ctrl S)' : 'Saved'" aria-label="Save" @click="emit('save')">
@@ -157,10 +269,14 @@ defineExpose({ focus: () => input.value?.focus() });
   overflow: hidden;
   pointer-events: none;
 }
-/* the boxes must not change the width of any character, or the caret drifts from the text */
+/* the boxes must not change the width of any character, or the caret drifts from the text; and nothing may reach outside the
+   characters (a spread shadow did, and painted over a neighbour: the / in {{a}}/{{b}}) */
 .mirror .var {
   padding: 0;
-  box-shadow: 0 0 0 2px var(--var-bg);
+  border-radius: 2px;
+}
+.mirror .var.hot {
+  background: var(--bg-selected);
 }
 .url {
   width: 100%;
