@@ -48,7 +48,10 @@ public class UpdateManager {
 
         void onPhase(Phase phase);
 
-        /** A newer release exists: the installed version, the new one and the size of what will be downloaded. */
+        /**
+         * A newer release exists: the installed version, the new one and the size of what will be downloaded. The download starts when
+         * this returns, so it may block until the update can be shown.
+         */
         void onUpdate(String current, String latest, long bytes);
 
         /** Download progress in bytes. */
