@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="256" height="256">
+  <!-- The logo, option C "Bracket" (canvas page "Logo · round 3"): a white capital E on a neutral grey tile (#555555, visible on
+       dark and light taskbars). The outside of the E is a square bracket; the middle arm floats free of the spine. 48-unit master:
+       AppIcon.java draws 64 px and up from these shapes and hand-placed, whole-pixel versions at 16, 24, 32 and 48 px. -->
+  <rect width="48" height="48" rx="6" fill="#555555"/>
+  <g fill="#ffffff">
+    <rect x="10" y="6" width="8" height="36" rx="1"/>
+    <rect x="10" y="6" width="28" height="7.5" rx="1"/>
+    <rect x="10" y="34.5" width="28" height="7.5" rx="1"/>
+    <rect x="21.5" y="20.25" width="12.5" height="7.5" rx="1"/>
+  </g>
+</svg>

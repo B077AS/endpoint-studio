@@ -1,0 +1,54 @@
+### Maven ###
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+dependency-reduced-pom.xml
+/launcher/dependency-reduced-pom.xml
+
+### IntelliJ IDEA ###
+/.idea/
+*.iws
+*.iml
+*.ipr
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### OS ###
+.DS_Store
+Thumbs.db
+desktop.ini
+
+### Frontend ###
+/frontend/node_modules/
+/frontend/dist/
+# built by `npm run build` from frontend/ (the jar takes it from here)
+/src/main/resources/ui/
+vite.log
+*.tsbuildinfo
+
+### Local only ###
+/CLAUDE.md
+/docs/
+# a dev run's data folder (-Dstudio.data=data)
+/data/
+*.log
