@@ -21,6 +21,15 @@ class CookieJarTest {
     }
 
     @Test
+    void sessionCookieOfAnHttpServiceComesBackOnItsOtherEndpoints() {
+        CookieJar jar = new CookieJar();
+        jar.store(List.of("JSESSIONID=ABC123; Path=/hub; HttpOnly"), false, "localhost", "/hub/services/svc", NOW);
+        assertEquals("JSESSIONID=ABC123", jar.header(false, "localhost", "/hub/services/svc", NOW));
+        assertEquals("JSESSIONID=ABC123", jar.header(false, "localhost", "/hub/services/other", NOW));
+        assertNull(jar.header(false, "localhost", "/elsewhere", NOW));
+    }
+
+    @Test
     void datesInTheFormatsSeenInTheWild() {
         long expected = Instant.parse("2037-10-21T07:28:00Z").toEpochMilli();
         assertEquals(expected, SetCookieParser.parseDate("Wed, 21 Oct 2037 07:28:00 GMT"));

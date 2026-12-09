@@ -13,6 +13,7 @@ import {
   mdiFolderOutline,
   mdiFolderPlusOutline,
   mdiOpenInApp,
+  mdiRefresh,
   mdiPencilOutline,
   mdiWeb,
   mdiXml,
@@ -33,15 +34,17 @@ import {
 } from 'reka-ui';
 import { computed, ref } from 'vue';
 import type { TreeItem } from '../../api';
-import { containerSettings, duplicate, exportCollection, newFolder, newRequestIn, remove, rename } from '../../actions';
+import { containerSettings, duplicate, exportCollection, newFolder, newRequestIn, refreshFromWsdl, remove, rename } from '../../actions';
 import { editor, openItem } from '../../stores/editor';
-import { byId, childrenOf, moveItem, toggle, tree } from '../../stores/tree';
+import { byId, childrenOf, descendants, moveItem, toggle, tree } from '../../stores/tree';
 import { toastError } from '../../stores/ui';
 import Icon from '../ui/Icon.vue';
 
 const props = defineProps<{ item: TreeItem; depth: number }>();
 
 const isContainer = computed(() => props.item.kind !== 'request');
+/** A collection with SOAP requests in it may come from a WSDL; the server says if it does not. */
+const isWsdl = computed(() => props.item.kind === 'collection' && descendants(props.item.id).some((id) => byId.value.get(id)?.protocol === 'soap'));
 
 interface MenuEntry {
   label: string;
@@ -64,6 +67,9 @@ const menu = computed<MenuEntry[]>(() => {
       { label: item.kind === 'collection' ? 'Auth, headers, variables…' : 'Auth and headers…', icon: mdiCogOutline, action: () => containerSettings(item), separatorBefore: true },
     );
     if (item.kind === 'collection') {
+      if (isWsdl.value) {
+        entries.push({ label: 'Refresh from WSDL', icon: mdiRefresh, action: () => refreshFromWsdl(item) });
+      }
       entries.push(
         { label: 'Export…', icon: mdiExport, action: () => exportCollection(item, 'native') },
         { label: 'Export as Postman v2.1…', icon: mdiExportVariant, action: () => exportCollection(item, 'postman') },

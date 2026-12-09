@@ -198,6 +198,10 @@ final class Handlers {
         ImportParams { required(workspaceId, "workspaceId"); }
     }
 
+    record RefreshParams(String workspaceId, String collectionId) {
+        RefreshParams { required(workspaceId, "workspaceId"); required(collectionId, "collectionId"); }
+    }
+
     record ExportParams(String workspaceId, String itemId, String format, boolean includeEnvironments) {
         ExportParams { required(workspaceId, "workspaceId"); }
     }
@@ -454,6 +458,33 @@ final class Handlers {
             if (applied.firstRequestId() != null) {
                 out.put("firstRequestId", applied.firstRequestId());
             }
+            return out;
+        });
+        rpc.on("transfer.refreshWsdl", RefreshParams.class, p -> {
+            Records.Item coll = studio.items.get(p.collectionId());
+            String location = io.github.b077as.endpointstudio.transfer.Transfer.wsdlLocation(
+                    Json.GSON.fromJson(coll.data(), io.github.b077as.endpointstudio.model.ContainerSpec.class));
+            if (location == null) {
+                throw new UserFacingException("\"" + coll.name() + "\" was not imported from a WSDL address, so there is nothing to refresh it from");
+            }
+            io.github.b077as.endpointstudio.transfer.Imported.Result parsed;
+            try {
+                String text = location.matches("^https?://.*") ? studio.fetchText(p.workspaceId(), location)
+                        : java.nio.file.Files.readString(Path.of(location), java.nio.charset.StandardCharsets.UTF_8);
+                parsed = io.github.b077as.endpointstudio.soap.WsdlImporter.importWsdl(text, location, loc -> loc.matches("^https?://.*")
+                        ? studio.fetchText(p.workspaceId(), loc)
+                        : java.nio.file.Files.readString(Path.of(loc), java.nio.charset.StandardCharsets.UTF_8));
+            } catch (IOException | java.io.UncheckedIOException e) {
+                throw new UserFacingException("Could not read " + location + ": " + e.getMessage(), e);
+            } catch (IllegalArgumentException e) {
+                throw new UserFacingException(e.getMessage(), e);
+            }
+            var r = studio.transfer.refreshWsdl(p.collectionId(), parsed.collections.getFirst());
+            Map<String, Object> out = new HashMap<>();
+            out.put("summary", r.summary());
+            out.put("added", r.added());
+            out.put("missing", r.missing());
+            out.put("warnings", parsed.warnings);
             return out;
         });
         rpc.on("transfer.export", ExportParams.class, p -> {

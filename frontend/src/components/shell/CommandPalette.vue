@@ -151,6 +151,7 @@ function scrollIntoView() {
   outline: none;
 }
 .q {
+  flex: none; /* a long result list must not squeeze the field */
   height: 46px;
   border: 0;
   border-bottom: 1px solid var(--border);
@@ -162,6 +163,8 @@ function scrollIntoView() {
   outline: none;
 }
 .results {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   padding: 4px;
 }

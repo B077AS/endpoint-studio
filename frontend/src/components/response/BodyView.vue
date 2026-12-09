@@ -4,7 +4,7 @@
 import { diffLines } from 'diff';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { api, type BodyInfo, type ExecutionResult } from '../../api';
-import { base64ToBytes, hexDump, pretty, prettyJson } from '../../format';
+import { base64ToBytes, embeddedXml, hexDump, pretty, prettyJson } from '../../format';
 import { toastError } from '../../stores/ui';
 import { debounce, formatBytes } from '../../util';
 import CodeEditor from '../code/CodeEditor.vue';
@@ -23,9 +23,17 @@ watch(() => props.result.id, () => {
   releasePreview();
 });
 
+/** XML inside a text field of the response (a SOAP `<response>` that carries a document), unescaped. */
+const embedded = computed(() => (body.value.kind === 'text' && body.value.format === 'xml' ? embeddedXml(text.value) : []));
+const embeddedText = computed(() => {
+  const many = embedded.value.length > 1;
+  return embedded.value.map((e) => (many ? `<!-- ${e.name} -->\n` : '') + pretty(e.xml, 'xml').text).join('\n\n');
+});
+
 const modes = computed(() => {
   const list: { value: string; label: string }[] = [];
   if (body.value.kind === 'text') list.push({ value: 'pretty', label: 'Pretty' }, { value: 'raw', label: 'Raw' });
+  if (embedded.value.length) list.push({ value: 'embedded', label: 'Embedded XML' });
   if (body.value.preview) list.push({ value: 'preview', label: 'Preview' });
   if (isTable.value) list.push({ value: 'table', label: 'Table' });
   list.push({ value: 'hex', label: 'Hex' });
@@ -68,6 +76,7 @@ const runFilter = debounce(async () => {
 watch(() => [props.view.filter, text.value], runFilter, { immediate: true });
 
 const shownText = computed(() => {
+  if (mode.value === 'embedded') return embeddedText.value;
   if (filterResult.value) return filterResult.value.results.join('\n');
   return mode.value === 'raw' ? text.value : formatted.value.text;
 });
@@ -235,8 +244,8 @@ defineExpose({ text: () => shownText.value });
     </div>
 
     <div class="content">
-      <template v-if="mode === 'pretty' || mode === 'raw'">
-        <CodeEditor :model-value="shownText" :language="filterResult ? (filterKind === 'jsonpath' ? 'json' : 'xml') : language" readonly :wrap="wrap" class="viewer" aria-label="Response body" />
+      <template v-if="mode === 'pretty' || mode === 'raw' || mode === 'embedded'">
+        <CodeEditor :model-value="shownText" :language="mode === 'embedded' ? 'xml' : filterResult ? (filterKind === 'jsonpath' ? 'json' : 'xml') : language" readonly :wrap="wrap" class="viewer" aria-label="Response body" />
       </template>
       <template v-else-if="mode === 'hex'">
         <p v-if="loadingBinary" class="pad faint">Loading…</p>

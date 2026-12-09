@@ -477,6 +477,8 @@ export const api = {
   // import and export
   importData: (p: { workspaceId: string; text: string | null; url: string | null; path: string | null }) =>
     call<{ format: string; summary: string; collectionId?: string; firstRequestId?: string; request?: RequestSpec; name?: string; warnings?: string[] }>('transfer.import', p),
+  refreshWsdl: (workspaceId: string, collectionId: string) =>
+    call<{ summary: string; added: string[]; missing: string[]; warnings: string[] }>('transfer.refreshWsdl', { workspaceId, collectionId }),
   exportCollection: (p: { workspaceId: string; itemId: string | null; format: 'native' | 'postman'; includeEnvironments: boolean }) =>
     call<{ saved: boolean; path?: string }>('transfer.export', p),
   codegen: (p: { workspaceId: string; itemId: string | null; request: RequestSpec; environmentId: string | null; language: string }) =>
