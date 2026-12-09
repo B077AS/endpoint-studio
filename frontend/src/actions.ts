@@ -80,6 +80,23 @@ export async function duplicate(item: TreeItem): Promise<void> {
   }
 }
 
+/** Fetches the WSDL a collection was imported from again and adds the operations that are new. Existing requests are left alone. */
+export async function refreshFromWsdl(item: TreeItem): Promise<void> {
+  if (!ws.current) return;
+  try {
+    const r = await api.refreshWsdl(ws.current.id, item.id);
+    await reloadTree();
+    const detail = [
+      r.added.length ? `Added: ${r.added.join(', ')}` : '',
+      r.missing.length ? `Not in the WSDL any more: ${r.missing.join(', ')}` : '',
+      ...r.warnings,
+    ].filter(Boolean).join('. ');
+    toast(r.summary, detail || undefined);
+  } catch (e) {
+    toastError('Could not refresh from the WSDL', e);
+  }
+}
+
 export function containerSettings(item: TreeItem): void {
   openModal('container', item.id);
 }

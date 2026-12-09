@@ -7,6 +7,7 @@ import com.google.gson.reflect.TypeToken;
 import io.github.b077as.endpointstudio.model.ContainerSpec;
 import io.github.b077as.endpointstudio.model.KeyValue;
 import io.github.b077as.endpointstudio.model.RequestSpec;
+import io.github.b077as.endpointstudio.model.SoapSpec;
 import io.github.b077as.endpointstudio.model.Variable;
 import io.github.b077as.endpointstudio.store.EnvironmentStore;
 import io.github.b077as.endpointstudio.store.ItemStore;
@@ -16,7 +17,10 @@ import io.github.b077as.endpointstudio.store.WorkspaceStore;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -150,6 +154,124 @@ public final class Transfer {
             parts.add(r.globals.size() + " global variable" + (r.globals.size() == 1 ? "" : "s"));
         }
         return new Applied(r.format, r.format + ": " + String.join(", ", parts), firstCollection, firstRequest[0], List.copyOf(r.warnings));
+    }
+
+    // ------------------------------------------------------------------------------------------------------------ WSDL refresh
+
+    /** What a refresh from the WSDL did, for the page. */
+    public record Refreshed(String summary, List<String> added, List<String> missing, List<String> warnings) {}
+
+    private static final java.util.regex.Pattern IMPORTED_FROM = java.util.regex.Pattern.compile("^Imported from (\\S.*?)\\s*$", java.util.regex.Pattern.MULTILINE);
+
+    /** Where a collection was imported from (the WSDL importer notes it in the description), or null for any other collection. */
+    public static String wsdlLocation(ContainerSpec spec) {
+        java.util.regex.Matcher m = IMPORTED_FROM.matcher(spec.description());
+        return m.find() && !m.group(1).equals("a WSDL") ? m.group(1) : null;
+    }
+
+    /**
+     * Brings a collection imported from a WSDL up to date with a fresh import of it: operations that are new get a request (in the folder
+     * of their port), and port addresses that are new get a collection variable. Nothing existing is changed or deleted, so edited
+     * requests and repointed endpoints stay; operations the WSDL no longer has are only reported.
+     */
+    public Refreshed refreshWsdl(String collectionId, Imported.Collection fresh) {
+        Records.Item coll = items.get(collectionId);
+        if (!"collection".equals(coll.kind())) {
+            throw new IllegalArgumentException("Only a collection can be refreshed from a WSDL");
+        }
+        String workspaceId = coll.workspaceId();
+        List<Records.TreeItem> tree = items.tree(workspaceId);
+        Map<String, Records.Item> existing = new LinkedHashMap<>();
+        Map<String, String> parentOfPort = new HashMap<>();
+        for (Records.Item r : items.requestsUnder(collectionId)) {
+            SoapSpec soap = Json.GSON.fromJson(r.data(), RequestSpec.class).soap();
+            if (soap == null || soap.service() == null || soap.port() == null || soap.operation() == null) {
+                continue; // hand-written
+            }
+            existing.putIfAbsent(soap.service() + "|" + soap.port() + "|" + soap.operation(), r);
+            parentOfPort.putIfAbsent(soap.service() + "|" + soap.port(), r.parentId());
+        }
+        Map<String, String> wanted = new LinkedHashMap<>();
+        List<String> added = new ArrayList<>();
+        collectOperations(fresh.items(), null, wanted);
+        Map<String, Records.Item> folders = new HashMap<>();
+        for (Records.TreeItem t : tree) {
+            if (t.kind().equals("folder") && collectionId.equals(t.parentId())) {
+                folders.putIfAbsent(t.name(), items.get(t.id()));
+            }
+        }
+        for (Imported.Node n : flatten(fresh.items())) {
+            SoapSpec soap = n.request().soap();
+            String key = soap.service() + "|" + soap.port() + "|" + soap.operation();
+            if (existing.containsKey(key)) {
+                continue;
+            }
+            String portKey = soap.service() + "|" + soap.port();
+            String parent = parentOfPort.get(portKey);
+            if (parent == null) {
+                String folder = wanted.get(key);
+                if (folder == null) {
+                    parent = collectionId;
+                } else {
+                    Records.Item f = folders.get(folder);
+                    if (f == null) {
+                        f = items.create(workspaceId, collectionId, "folder", null, folder, Json.GSON.toJsonTree(ContainerSpec.EMPTY), null);
+                        folders.put(folder, f);
+                    }
+                    parent = f.id();
+                }
+                parentOfPort.put(portKey, parent);
+            }
+            items.create(workspaceId, parent, "request", "soap", n.name(), Json.GSON.toJsonTree(splitQuery(n.request())), null);
+            added.add(soap.port() + " › " + soap.operation());
+        }
+        List<String> missing = new ArrayList<>();
+        for (var e : existing.entrySet()) {
+            if (!wanted.containsKey(e.getKey())) {
+                missing.add(e.getValue().name());
+            }
+        }
+        List<Variable> vars = new ArrayList<>(collectionVariables.apply(coll));
+        List<Variable> newVars = fresh.spec().variables().stream().filter(v -> vars.stream().noneMatch(x -> x.key().equals(v.key()))).toList();
+        if (!newVars.isEmpty()) {
+            ContainerSpec old = Json.GSON.fromJson(coll.draft() != null ? coll.draft() : coll.data(), ContainerSpec.class);
+            vars.addAll(newVars);
+            saveContainer.accept(collectionId, Json.GSON.toJsonTree(new ContainerSpec(old.auth(), old.headers(), vars, old.scripts(), old.description())));
+        }
+        List<String> parts = new ArrayList<>();
+        parts.add(added.isEmpty() ? "No new operations" : added.size() + " new operation" + (added.size() == 1 ? "" : "s") + " added");
+        if (!newVars.isEmpty()) {
+            parts.add(newVars.size() + " new endpoint variable" + (newVars.size() == 1 ? "" : "s"));
+        }
+        if (!missing.isEmpty()) {
+            parts.add(missing.size() + " no longer in the WSDL (kept)");
+        }
+        return new Refreshed(String.join(", ", parts), added, missing, List.of());
+    }
+
+    /** The requests of an import in order, folders flattened. */
+    private static List<Imported.Node> flatten(List<Imported.Node> nodes) {
+        List<Imported.Node> out = new ArrayList<>();
+        for (Imported.Node n : nodes) {
+            if (n.kind().equals("folder")) {
+                out.addAll(flatten(n.children()));
+            } else {
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
+    /** Maps "service|port|operation" to the name of the folder that holds it in the import (null when it sits in the collection itself). */
+    private static void collectOperations(List<Imported.Node> nodes, String folder, Map<String, String> into) {
+        for (Imported.Node n : nodes) {
+            if (n.kind().equals("folder")) {
+                collectOperations(n.children(), n.name(), into);
+            } else if (n.request() != null && n.request().soap() != null) {
+                SoapSpec s = n.request().soap();
+                into.put(s.service() + "|" + s.port() + "|" + s.operation(), folder);
+            }
+        }
     }
 
     private void writeNodes(String workspaceId, String parentId, List<Imported.Node> nodes, String[] firstRequest) {

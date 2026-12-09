@@ -76,6 +76,29 @@ export function pretty(text: string, format: string): { text: string; error?: st
   return { text };
 }
 
+/**
+ * XML carried as text inside XML: SOAP services often return a document in a string field (`<response>&lt;a&gt;…</response>`). Finds the
+ * elements whose text is itself a well-formed XML document and returns that text, outermost elements only.
+ */
+export function embeddedXml(text: string): { name: string; xml: string }[] {
+  const outer = new DOMParser().parseFromString(text, 'text/xml');
+  if (outer.getElementsByTagName('parsererror').length) return [];
+  const found: { name: string; xml: string }[] = [];
+  const walk = (el: Element) => {
+    const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3 || n.nodeType === 4).map((n) => n.nodeValue ?? '').join('').trim();
+    if (own.startsWith('<') && !el.children.length) {
+      const inner = new DOMParser().parseFromString(own, 'text/xml');
+      if (!inner.getElementsByTagName('parsererror').length) {
+        found.push({ name: el.localName, xml: own });
+        return;
+      }
+    }
+    Array.from(el.children).forEach(walk);
+  };
+  if (outer.documentElement) walk(outer.documentElement);
+  return found;
+}
+
 /** A classic hex dump: offset, 16 bytes, ASCII. */
 export function hexDump(bytes: Uint8Array, offset = 0): string {
   const lines: string[] = [];
