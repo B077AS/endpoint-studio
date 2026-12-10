@@ -71,8 +71,11 @@ function submit() {
   gap: 8px;
 }
 .btn.primary.danger {
-  background: var(--danger);
-  border-color: var(--danger);
+  background: var(--danger-solid);
+  border-color: var(--danger-solid);
   color: #fff;
+}
+.btn.primary.danger:hover {
+  background: color-mix(in srgb, var(--danger-solid) 86%, #000);
 }
 </style>

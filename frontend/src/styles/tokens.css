@@ -30,6 +30,7 @@
 
   --danger: #b42318;
   --danger-bg: #fef3f2;
+  --danger-solid: #d92d20; /* the fill of a destructive button, with white text: the same strong red in both themes */
   --warn: #9a5b07;
   --warn-bg: #fffaeb;
   --ok: #067647;

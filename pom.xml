@@ -40,13 +40,11 @@
       <artifactId>jolt-linux</artifactId>
       <version>${jolt.version}</version>
     </dependency>
-    <!-- Secret variables, client certificate passphrases and OAuth tokens go to the OS keystore. -->
     <dependency>
       <groupId>io.github.b077as</groupId>
       <artifactId>jolt-credentials</artifactId>
       <version>${jolt.version}</version>
     </dependency>
-    <!-- Tells the launcher (through the jpack stub) when the window is on screen. Does nothing outside an installed copy. -->
     <dependency>
       <groupId>io.github.b077as</groupId>
       <artifactId>jpack-api</artifactId>
@@ -57,13 +55,11 @@
       <artifactId>gson</artifactId>
       <version>2.13.1</version>
     </dependency>
-    <!-- Workspaces, collections, environments, history and cookies -->
     <dependency>
       <groupId>org.xerial</groupId>
       <artifactId>sqlite-jdbc</artifactId>
       <version>3.53.4.0</version>
     </dependency>
-    <!-- Content-Encoding: br and zstd, both pure Java (no native library for jlink or the AppImage) -->
     <dependency>
       <groupId>org.brotli</groupId>
       <artifactId>dec</artifactId>
@@ -74,13 +70,11 @@
       <artifactId>aircompressor</artifactId>
       <version>2.0.2</version>
     </dependency>
-    <!-- YAML for OpenAPI and Insomnia v5 imports -->
     <dependency>
       <groupId>org.snakeyaml</groupId>
       <artifactId>snakeyaml-engine</artifactId>
       <version>2.10</version>
     </dependency>
-
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

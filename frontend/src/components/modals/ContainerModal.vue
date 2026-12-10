@@ -56,7 +56,7 @@ async function save() {
 </script>
 
 <template>
-  <Modal :open="true" :title="item ? `${item.kind === 'collection' ? 'Collection' : 'Folder'} settings` : 'Settings'" width="900px" height="620px"
+  <Modal :open="true" :title="item ? `${item.kind === 'collection' ? 'Collection' : 'Folder'} settings` : 'Settings'" width="1040px" height="760px"
          @update:open="(o) => emit('update:open', o)">
     <div v-if="spec && item" class="wrap">
       <input v-model="name" class="field name" aria-label="Name" />
@@ -92,11 +92,19 @@ async function save() {
   gap: 12px;
   overflow: auto;
 }
+/* when the sections open and the page scrolls, nothing may be squeezed to make room */
+.wrap > * {
+  flex: none;
+}
 .top-gap {
   margin-top: 8px;
 }
 .name {
-  width: 280px;
+  width: 100%;
+  max-width: 460px;
+  height: 40px;
+  padding: 0 12px;
+  font-size: calc(var(--fs) + 2px);
   font-weight: 600;
 }
 .small {

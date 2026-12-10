@@ -53,8 +53,8 @@ function update(i: number, change: Partial<Variable>) {
         <input class="cell-input" :value="v.description ?? ''" spellcheck="false" aria-label="Description"
                @input="update(i, { description: ($event.target as HTMLInputElement).value })" />
       </span>
-      <span class="center">
-        <button v-if="i < variables.length" class="btn ghost sm icon" aria-label="Remove" @click="emit('update:variables', variables.filter((_, j) => j !== i))">
+      <span class="center del-cell">
+        <button v-if="i < variables.length" class="btn ghost sm icon del" aria-label="Remove" @click="emit('update:variables', variables.filter((_, j) => j !== i))">
           <Icon :path="mdiClose" :size="12" />
         </button>
       </span>
@@ -65,6 +65,17 @@ function update(i: number, change: Partial<Variable>) {
 <style scoped>
 .vars .grid-row {
   grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.5fr) 72px minmax(0, 1.1fr) 28px;
+}
+.del-cell {
+  border-left: 1px solid var(--border);
+}
+.del {
+  visibility: hidden;
+  color: var(--text-3);
+}
+.grid-row:hover .del,
+.grid-row:focus-within .del {
+  visibility: visible;
 }
 .center {
   display: flex;

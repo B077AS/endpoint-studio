@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // Method (or SOAP version), the URL with its variables in grey boxes, Send/Cancel and Save. What is typed after "?" becomes rows of the
 // query table and the table writes back into the URL, so both always agree.
-import { mdiContentSaveOutline } from '@mdi/js';
+import { mdiContentSaveOutline, mdiSend, mdiStop } from '@mdi/js';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { RequestSpec, VisibleVariable } from '../../api';
 import { applyTypedUrl, displayUrl, METHODS } from '../../model';
 import Icon from '../ui/Icon.vue';
 import Picker from '../ui/Picker.vue';
 import { promptDialog } from '../../stores/ui';
-import VariableCard, { type Home } from './VariableCard.vue';
+import VariableCard from './VariableCard.vue';
+import type { Home } from './varContext';
 
 const props = defineProps<{ spec: RequestSpec; sending: boolean; dirty: boolean; knownVariables: Map<string, VisibleVariable>; variableHomes: Home[] }>();
 const emit = defineEmits<{ send: []; cancel: []; save: []; paste: [text: string, event: ClipboardEvent] }>();
@@ -220,8 +221,8 @@ defineExpose({ focus: () => input.value?.focus() });
         />
       </div>
     </Teleport>
-    <button v-if="!sending" class="btn primary send" title="Send (Ctrl Enter)" @click="emit('send')">Send</button>
-    <button v-else class="btn send" title="Cancel (Esc)" @click="emit('cancel')">Cancel</button>
+    <button v-if="!sending" class="btn primary send" title="Send (Ctrl Enter)" @click="emit('send')"><Icon :path="mdiSend" :size="15" />Send</button>
+    <button v-else class="btn send" title="Cancel (Esc)" @click="emit('cancel')"><Icon :path="mdiStop" :size="15" />Cancel</button>
     <button class="btn icon" :class="{ dirty }" :title="dirty ? 'Save (Ctrl S)' : 'Saved'" aria-label="Save" @click="emit('save')">
       <Icon :path="mdiContentSaveOutline" />
     </button>
