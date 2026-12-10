@@ -20,9 +20,11 @@ import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import {
   Decoration,
   drawSelection,
+  closeHoverTooltips,
   EditorView,
   highlightActiveLine,
   highlightActiveLineGutter,
+  hoverTooltip,
   keymap,
   lineNumbers,
   MatchDecorator,
@@ -32,7 +34,9 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { createApp, h, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import VariableCard from '../request/VariableCard.vue';
+import { VARIABLE_CONTEXT } from '../request/varContext';
 
 const props = withDefaults(
   defineProps<{
@@ -132,6 +136,47 @@ const variableMarks = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
+const variableContext = inject(VARIABLE_CONTEXT, null);
+
+/** Resting the pointer on a {{variable}} shows the same card as in the URL bar (only inside a request, where the variables are known). */
+const variableHover = hoverTooltip(
+  (v, pos) => {
+    if (!variableContext) return null;
+    const line = v.state.doc.lineAt(pos);
+    const re = /\{\{([^{}\n]+)\}\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(line.text)) !== null) {
+      const from = line.from + m.index;
+      const to = from + m[0].length;
+      if (pos < from || pos > to) continue;
+      const name = m[1].trim();
+      return {
+        pos: from,
+        end: to,
+        above: false,
+        create() {
+          const dom = document.createElement('div');
+          dom.style.cssText = 'border:0;background:transparent';
+          const app = createApp({
+            render: () =>
+              h(VariableCard, {
+                name,
+                info: variableContext.known.value.get(name),
+                homes: variableContext.homes.value,
+                style: { position: 'static' },
+                onClose: () => view?.dispatch({ effects: closeHoverTooltips }),
+              }),
+          });
+          app.mount(dom);
+          return { dom, destroy: () => app.unmount() };
+        },
+      };
+    }
+    return null;
+  },
+  { hoverTime: 350 },
+);
+
 function variableCompletions(context: CompletionContext) {
   const match = context.matchBefore(/\{\{[\w$.-]*/);
   if (!match) return null;
@@ -155,6 +200,7 @@ onMounted(() => {
     search({ top: false }),
     syntaxHighlighting(highlight),
     variableMarks,
+    variableHover,
     autocompletion({ override: [variableCompletions], icons: false }),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]),
     languageConf.of(languageExt(props.language)),

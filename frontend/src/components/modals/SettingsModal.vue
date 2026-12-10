@@ -175,11 +175,25 @@ function swatch(key: string) {
   return scheme.value === 'dark' ? a.dark : a.light;
 }
 
-const SHORTCUTS = [
-  ['Send', 'Ctrl Enter'], ['Save', 'Ctrl S'], ['Search and actions', 'Ctrl K'], ['New request', 'Ctrl N'], ['Close request', 'Ctrl W'],
-  ['Focus the URL', 'Ctrl L'], ['Environments', 'Ctrl E'], ['Settings', 'Ctrl ,'], ['Back / forward', 'Alt ← / Alt →'], ['History', 'Ctrl H'],
-  ['Cancel sending', 'Esc'], ['Find in an editor', 'Ctrl F'], ['Fold / unfold', 'Ctrl Shift [ / ]'],
+const SHORTCUTS: [group: string, rows: [label: string, keys: string][]][] = [
+  ['General', [['Search and actions', 'Ctrl K'], ['Settings', 'Ctrl ,'], ['Environments', 'Ctrl E'], ['History', 'Ctrl H']]],
+  ['Requests', [['Send', 'Ctrl Enter'], ['Save', 'Ctrl S'], ['New request', 'Ctrl N'], ['Close request', 'Ctrl W'], ['Cancel sending', 'Esc']]],
+  ['Navigation', [['Focus the URL', 'Ctrl L'], ['Back', 'Alt ←'], ['Forward', 'Alt →']]],
+  ['Editor', [['Find in an editor', 'Ctrl F'], ['Fold', 'Ctrl Shift ['], ['Unfold', 'Ctrl Shift ]']]],
 ];
+const shortcutFilter = ref('');
+const shortcutGroups = computed(() => {
+  const q = shortcutFilter.value.trim().toLowerCase();
+  return SHORTCUTS.map(([group, rows]) => [group, rows.filter(([label, keys]) => !q || `${group} ${label} ${keys}`.toLowerCase().includes(q))] as const).filter(([, rows]) => rows.length);
+});
+// pressing a key combination in the filter box searches for it instead of triggering it
+function captureCombo(e: KeyboardEvent) {
+  e.stopPropagation();
+  if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key) || !(e.ctrlKey || e.altKey || e.metaKey)) return;
+  e.preventDefault();
+  const key = e.key === 'ArrowLeft' ? '←' : e.key === 'ArrowRight' ? '→' : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  shortcutFilter.value = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', key].filter(Boolean).join(' ');
+}
 </script>
 
 <template>
@@ -188,7 +202,7 @@ const SHORTCUTS = [
       <nav class="nav" aria-label="Settings sections">
         <button v-for="sec in SECTIONS" :key="sec.id" :class="{ on: ui.settingsSection === sec.id }" @click="ui.settingsSection = sec.id"><Icon :path="sec.icon" :size="15" />{{ sec.label }}</button>
       </nav>
-      <div class="content">
+      <div class="content" :class="{ flush: ui.settingsSection === 'shortcuts' }">
         <template v-if="ui.settingsSection === 'appearance'">
           <div class="field-row">
             <div class="lbl"><span>Theme</span><span class="hint">System follows Windows or your Linux desktop.</span></div>
@@ -337,9 +351,22 @@ const SHORTCUTS = [
         </template>
 
         <template v-else-if="ui.settingsSection === 'shortcuts'">
-          <table class="shortcuts">
-            <tr v-for="[label, keys] in SHORTCUTS" :key="label"><td>{{ label }}</td><td><kbd>{{ keys }}</kbd></td></tr>
-          </table>
+          <div class="sc">
+            <div class="sc-tools">
+              <input v-model="shortcutFilter" class="field" placeholder="Filter, or press a key combination" aria-label="Filter shortcuts" @keydown="captureCombo" />
+              <span class="faint sc-hint"><kbd>Ctrl</kbd> <kbd>K</kbd> opens the command palette</span>
+            </div>
+            <div class="sc-list">
+            <template v-for="[group, rows] in shortcutGroups" :key="group">
+              <div class="sc-group"><span>{{ group }}</span><span>{{ rows.length }}</span></div>
+              <div v-for="[label, keys] in rows" :key="label" class="sc-row">
+                <span>{{ label }}</span>
+                <span class="sc-keys"><kbd v-for="(k, i) in keys.split(' ')" :key="i">{{ k }}</kbd></span>
+              </div>
+            </template>
+            <p v-if="!shortcutGroups.length" class="faint sc-empty">No shortcut matches.</p>
+            </div>
+          </div>
         </template>
 
         <template v-else-if="ui.settingsSection === 'about'">
@@ -558,13 +585,84 @@ const SHORTCUTS = [
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 6px;
 }
-.shortcuts {
-  margin-top: 14px;
-  border-collapse: collapse;
+.content.flush {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
 }
-.shortcuts td {
-  padding: 6px 24px 6px 0;
+.sc {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sc-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.sc-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  background: var(--bg-raised);
   border-bottom: 1px solid var(--border);
+}
+.sc-tools .field {
+  flex: 1;
+}
+.sc-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.sc-group {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 30px;
+  padding: 0 24px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 38px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+.sc-row:hover {
+  background: var(--bg-hover);
+}
+.sc-keys {
+  display: inline-flex;
+  gap: 4px;
+}
+.sc-keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  color: var(--text-2);
+}
+.sc-empty {
+  padding: 24px;
+  text-align: center;
 }
 .small {
   font-size: var(--fs-sm);

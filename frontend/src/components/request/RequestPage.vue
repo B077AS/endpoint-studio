@@ -2,7 +2,7 @@
 // The request as one scrolling page of sections (the layout chosen from the mockups: no tabs). Each section shows a one-line summary
 // when closed; sections not used yet are offered as "+ …" links at the bottom. The response sits on the right or below.
 import { mdiCodeTags, mdiPlus, mdiTableEdit, mdiTextBoxEditOutline } from '@mdi/js';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { api, type Auth, type ContainerSpec, type VisibleVariable } from '../../api';
 import { authLabel, bodyLabel, COMMON_HEADERS, looksLikeCurl, normalizeContainer, syncPathVars } from '../../model';
 import { cancel, isDirty, save, send, type OpenDoc } from '../../stores/editor';
@@ -22,6 +22,7 @@ import Section from './Section.vue';
 import SettingsEditor from './SettingsEditor.vue';
 import SoapPanel from './SoapPanel.vue';
 import UrlBar from './UrlBar.vue';
+import { VARIABLE_CONTEXT } from './varContext';
 
 const props = defineProps<{ doc: OpenDoc }>();
 const spec = computed(() => props.doc.spec);
@@ -75,6 +76,7 @@ const variableHomes = computed(() => {
   if (ws.current) out.push({ kind: 'globals', id: ws.current.id, label: 'Globals' });
   return out;
 });
+provide(VARIABLE_CONTEXT, { known: knownVariables, homes: variableHomes });
 const completionNames = computed(() => [...variableNames.value, '$guid', '$timestamp', '$isoTimestamp', '$randomInt', '$randomEmail', '$randomUUID', '$randomFullName']);
 
 const inheritedAuth = computed<{ from: string; type: string } | null>(() => {

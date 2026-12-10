@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import type { KeyValue } from '../../api';
 import Combobox from '../ui/Combobox.vue';
 import Icon from '../ui/Icon.vue';
+import VarInput from './VarInput.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -105,25 +106,23 @@ function fromBulk(text: string) {
           :aria-label="keyPlaceholder"
           @update:model-value="(v) => update(i, 'key', v)"
         />
-        <input
+        <VarInput
           v-else
-          class="cell-input mono"
-          :value="row.key"
+          input-class="cell-input mono"
+          :model-value="row.key"
           :placeholder="i >= rows.length ? keyPlaceholder : ''"
           :readonly="fixedKeys"
-          spellcheck="false"
           :aria-label="keyPlaceholder"
-          @input="update(i, 'key', ($event.target as HTMLInputElement).value)"
+          @update:model-value="(v) => update(i, 'key', v)"
         />
       </span>
       <span class="grid-cell">
-        <input
-          class="cell-input mono"
-          :value="row.value"
+        <VarInput
+          input-class="cell-input mono"
+          :model-value="row.value"
           :placeholder="i >= rows.length ? valuePlaceholder : ''"
-          spellcheck="false"
           :aria-label="valuePlaceholder"
-          @input="update(i, 'value', ($event.target as HTMLInputElement).value)"
+          @update:model-value="(v) => update(i, 'value', v)"
         />
       </span>
       <span class="grid-cell">

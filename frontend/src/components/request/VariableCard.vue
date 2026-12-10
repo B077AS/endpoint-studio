@@ -3,15 +3,10 @@
 // that is not defined anywhere, a value field and where to keep it (the active environment, the collection, or the workspace globals).
 import { computed, nextTick, onMounted, ref } from 'vue';
 import type { VariableHome, VisibleVariable } from '../../api';
+import type { Home } from './varContext';
 import { toast, toastError, openModal } from '../../stores/ui';
 import { setVariable } from '../../stores/workspace';
 import Segmented from '../ui/Segmented.vue';
-
-export interface Home {
-  kind: VariableHome;
-  id: string;
-  label: string;
-}
 
 const props = defineProps<{ name: string; info: VisibleVariable | undefined; homes: Home[]; autofocus?: boolean }>();
 const emit = defineEmits<{ close: [] }>();

@@ -10,6 +10,7 @@ import { currentId, ws } from '../../stores/workspace';
 import { relativeTime } from '../../util';
 import Icon from '../ui/Icon.vue';
 import Picker from '../ui/Picker.vue';
+import VarInput from './VarInput.vue';
 
 const props = withDefaults(defineProps<{ auth: Auth; inherited?: { from: string; type: string } | null; itemId?: string | null; allowInherit?: boolean }>(), {
   inherited: null,
@@ -178,15 +179,14 @@ watch(() => [props.auth.type, props.auth.fields.tokenUrl, props.auth.fields.clie
           @update:model-value="(v) => set(field.name, v)"
         />
         <div v-else class="with-eye">
-          <input
+          <VarInput
             :id="`auth-${field.name}`"
-            class="field mono"
+            input-class="field mono"
             :type="field.secret && !shown[field.name] ? 'password' : 'text'"
-            :value="f(field.name)"
+            :model-value="f(field.name)"
             :placeholder="field.placeholder"
-            spellcheck="false"
-            autocomplete="off"
-            @input="set(field.name, ($event.target as HTMLInputElement).value)"
+            :aria-label="field.label"
+            @update:model-value="(v) => set(field.name, v)"
           />
           <button v-if="field.secret" class="btn ghost sm icon eye" :aria-label="shown[field.name] ? 'Hide' : 'Show'" @click="shown[field.name] = !shown[field.name]">
             <Icon :path="shown[field.name] ? mdiEyeOffOutline : mdiEyeOutline" :size="14" />
@@ -246,7 +246,7 @@ watch(() => [props.auth.type, props.auth.fields.tokenUrl, props.auth.fields.clie
   position: relative;
   display: flex;
 }
-.with-eye .field {
+.with-eye :deep(.field) {
   flex: 1;
   padding-right: 32px;
 }

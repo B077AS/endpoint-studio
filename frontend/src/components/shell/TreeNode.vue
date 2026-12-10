@@ -64,7 +64,7 @@ const menu = computed<MenuEntry[]>(() => {
       { label: 'New request', icon: mdiWeb, action: () => newRequestIn(item.id, 'http') },
       { label: 'New SOAP request', icon: mdiXml, action: () => newRequestIn(item.id, 'soap') },
       { label: 'New folder', icon: mdiFolderPlusOutline, action: () => newFolder(item.id) },
-      { label: item.kind === 'collection' ? 'Auth, headers, variables…' : 'Auth and headers…', icon: mdiCogOutline, action: () => containerSettings(item), separatorBefore: true },
+      { label: 'Settings…', icon: mdiCogOutline, action: () => containerSettings(item), separatorBefore: true },
     );
     if (item.kind === 'collection') {
       if (isWsdl.value) {
