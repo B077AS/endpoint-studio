@@ -6,6 +6,7 @@ import { api } from './api';
 import { newRequestIn } from './actions';
 import CommandPalette from './components/shell/CommandPalette.vue';
 import Dialogs from './components/shell/Dialogs.vue';
+import EditMenu from './components/shell/EditMenu.vue';
 import Sidebar from './components/shell/Sidebar.vue';
 import Splitter from './components/shell/Splitter.vue';
 import Toasts from './components/shell/Toasts.vue';
@@ -160,6 +161,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown));
     <Modals />
     <Dialogs />
     <Toasts />
+    <EditMenu />
   </div>
 </template>
 

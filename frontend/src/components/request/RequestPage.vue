@@ -18,6 +18,7 @@ import BodyEditor from './BodyEditor.vue';
 import CapturesEditor from './CapturesEditor.vue';
 import ChecksEditor from './ChecksEditor.vue';
 import KeyValueTable from './KeyValueTable.vue';
+import RequestName from './RequestName.vue';
 import Section from './Section.vue';
 import SettingsEditor from './SettingsEditor.vue';
 import SoapPanel from './SoapPanel.vue';
@@ -184,7 +185,7 @@ defineExpose({ focusUrl: () => urlBar.value?.focus() });
             <span v-for="c in crumbs" :key="c.id">{{ c.name }} /</span>
           </template>
           <span v-else class="faint">Not in a collection</span>
-          <span class="name">{{ doc.name }}</span>
+          <RequestName :doc="doc" />
           <span class="state">{{ doc.itemId ? (dirty ? 'Edited, not saved' : 'Saved') : 'Save to keep it in a collection' }}</span>
           <span v-if="doc.response" class="state"><span class="vsep" aria-hidden="true" />sent {{ relativeTime(doc.response.startedAt) }}</span>
           <button class="link code-link" title="This request as cURL, Python, JavaScript…" @click="openModal('code')"><Icon :path="mdiCodeTags" :size="14" />Code</button>
@@ -288,19 +289,14 @@ defineExpose({ focusUrl: () => urlBar.value?.focus() });
 }
 .crumbs {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  min-height: 24px; /* the rename field fits without moving what is below */
   gap: 6px;
   color: var(--text-3);
   font-size: var(--fs-sm);
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
-}
-.crumbs .name {
-  color: var(--text);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .code-link {
   margin-left: auto;

@@ -188,7 +188,7 @@ watch(() => [props.auth.type, props.auth.fields.tokenUrl, props.auth.fields.clie
             :aria-label="field.label"
             @update:model-value="(v) => set(field.name, v)"
           />
-          <button v-if="field.secret" class="btn ghost sm icon eye" :aria-label="shown[field.name] ? 'Hide' : 'Show'" @click="shown[field.name] = !shown[field.name]">
+          <button v-if="field.secret" class="btn ghost sm icon eye" @mousedown.prevent :aria-label="shown[field.name] ? 'Hide' : 'Show'" @click="shown[field.name] = !shown[field.name]">
             <Icon :path="shown[field.name] ? mdiEyeOffOutline : mdiEyeOutline" :size="14" />
           </button>
         </div>

@@ -6,6 +6,7 @@ import type { VariableHome, VisibleVariable } from '../../api';
 import type { Home } from './varContext';
 import { toast, toastError, openModal } from '../../stores/ui';
 import { setVariable } from '../../stores/workspace';
+import PasswordInput from '../ui/PasswordInput.vue';
 import Segmented from '../ui/Segmented.vue';
 
 const props = defineProps<{ name: string; info: VisibleVariable | undefined; homes: Home[]; autofocus?: boolean }>();
@@ -15,7 +16,7 @@ const dynamic = computed(() => props.name.startsWith('$'));
 const value = ref(props.info?.value ?? '');
 const home = ref(props.homes[0] ? `${props.homes[0].kind}:${props.homes[0].id}` : '');
 const saving = ref(false);
-const field = ref<HTMLInputElement | null>(null);
+const field = ref<InstanceType<typeof PasswordInput> | null>(null);
 
 const KIND_LABEL: Record<VariableHome, string> = { environment: 'Environment', collection: 'Collection', globals: 'Globals' };
 const homeOptions = computed(() => props.homes.map((h) => ({ value: `${h.kind}:${h.id}`, label: h.kind === 'globals' ? 'Globals' : h.label })));
@@ -72,13 +73,11 @@ function editAll() {
 
     <p v-if="dynamic" class="note">A new value is made up each time the request is sent.</p>
     <template v-else>
-      <input
+      <PasswordInput
         ref="field"
         v-model="value"
         class="field mono value"
-        :type="info?.secret ? 'password' : 'text'"
-        spellcheck="false"
-        autocomplete="off"
+        :secret="!!info?.secret"
         :placeholder="info ? 'Empty' : 'Value'"
         :aria-label="`Value of ${name}`"
         @keydown.enter.prevent="save"
