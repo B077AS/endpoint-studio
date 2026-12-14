@@ -196,7 +196,10 @@ async function drop(e: DragEvent) {
   outline: none;
   border-left: 2px solid transparent;
 }
-.row:hover {
+/* a row stays marked while its menu (right click or "...") is open */
+.row:hover,
+.row[data-state='open'],
+.row:has(.more[data-state='open']) {
   background: var(--bg-hover);
 }
 .row:focus-visible {
@@ -245,7 +248,9 @@ async function drop(e: DragEvent) {
   color: var(--text-2);
 }
 .row:hover .more,
-.row:focus-within .more {
+.row:focus-within .more,
+.row[data-state='open'] .more,
+.more[data-state='open'] {
   visibility: visible;
 }
 .empty {

@@ -101,6 +101,10 @@ textarea.field {
 .field.mono {
   font-family: var(--mono);
 }
+/* Edge's own eye in password fields draws the caret at the far end when used: we have our own (PasswordInput) */
+input::-ms-reveal {
+  display: none;
+}
 
 .check {
   width: 14px;

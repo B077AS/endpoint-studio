@@ -41,7 +41,7 @@ function update(i: number, change: Partial<Variable>) {
       <span class="grid-cell">
         <input class="cell-input mono" :type="v.secret && !shown[i] ? 'password' : 'text'" :value="v.value" spellcheck="false" aria-label="Value"
                autocomplete="off" @input="update(i, { value: ($event.target as HTMLInputElement).value })" />
-        <button v-if="v.secret" class="btn ghost sm icon" :aria-label="shown[i] ? 'Hide' : 'Show'" @click="shown[i] = !shown[i]">
+        <button v-if="v.secret" class="btn ghost sm icon" @mousedown.prevent :aria-label="shown[i] ? 'Hide' : 'Show'" @click="shown[i] = !shown[i]">
           <Icon :path="shown[i] ? mdiEyeOffOutline : mdiEyeOutline" :size="13" />
         </button>
       </span>

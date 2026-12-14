@@ -44,6 +44,7 @@ function copyStyle() {
   for (const p of ['font', 'letterSpacing', 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth', 'borderTopWidth', 'borderBottomWidth'] as const) {
     m.style[p] = s[p];
   }
+  m.scrollLeft = el.scrollLeft; // the layer is new each time a masked value is shown
 }
 onMounted(copyStyle);
 watch(layered, () => nextTick(copyStyle));
@@ -120,7 +121,7 @@ function closeCard() {
 }
 
 function onOutside(e: PointerEvent) {
-  if (card.value && cardEl.value && !cardEl.value.contains(e.target as Node)) {
+  if (card.value && cardEl.value && !cardEl.value.contains(e.target as Node) && !(e.target as Element).closest('[data-edit-menu]')) {
     pinned.value = false;
     card.value = null;
   }

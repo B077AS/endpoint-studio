@@ -96,3 +96,8 @@ export function plural(n: number, one: string, many = `${one}s`): string {
 export function isMac(): boolean {
   return navigator.platform.toLowerCase().includes('mac');
 }
+
+/** The last part of a Windows or Unix path. */
+export function fileName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
+}

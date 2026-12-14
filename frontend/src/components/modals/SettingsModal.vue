@@ -6,7 +6,6 @@ import {
   mdiClose,
   mdiDatabaseOutline,
   mdiDeleteOutline,
-  mdiFileCertificateOutline,
   mdiApplicationOutline,
   mdiBugOutline,
   mdiDesktopTowerMonitor,
@@ -21,7 +20,6 @@ import {
   mdiShieldKeyOutline,
   mdiTagOutline,
   mdiKeyboardOutline,
-  mdiKeyOutline,
   mdiLanConnect,
   mdiMinus,
   mdiPaletteOutline,
@@ -38,8 +36,10 @@ import { clone, debounce } from '../../util';
 import Icon from '../ui/Icon.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import Modal from '../ui/Modal.vue';
+import PasswordInput from '../ui/PasswordInput.vue';
 import Picker from '../ui/Picker.vue';
 import Segmented from '../ui/Segmented.vue';
+import CertificatesSettings from './CertificatesSettings.vue';
 
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
 
@@ -135,27 +135,6 @@ async function saveProxyPassword() {
   hasProxyPassword.value = !!proxyPassword.value;
   proxyPassword.value = '';
   toast(hasProxyPassword.value ? 'Proxy password saved in the keystore' : 'Proxy password removed');
-}
-
-async function addCaFile() {
-  const { files } = await api.pickFiles('Choose CA certificates (PEM)', true);
-  for (const f of files) if (!s.certificates.caFiles.includes(f.path)) s.certificates.caFiles.push(f.path);
-}
-
-const newCert = reactive({ host: '', certFile: '', keyFile: '', passphrase: '' });
-async function pickCert(which: 'certFile' | 'keyFile') {
-  const { files } = await api.pickFiles(which === 'certFile' ? 'Choose the certificate (.p12, .pfx or PEM)' : 'Choose the private key (PEM)', false);
-  if (files.length) newCert[which] = files[0].path;
-}
-async function addCert() {
-  if (!newCert.host.trim() || !newCert.certFile) {
-    toast('A client certificate needs a host and a certificate file', undefined, true);
-    return;
-  }
-  const host = newCert.host.trim();
-  s.certificates.clients.push({ host, certFile: newCert.certFile, keyFile: newCert.keyFile || null });
-  if (newCert.passphrase) await api.setSecret(`cert/${host}`, newCert.passphrase);
-  Object.assign(newCert, { host: '', certFile: '', keyFile: '', passphrase: '' });
 }
 
 async function clearHistory() {
@@ -296,7 +275,7 @@ function captureCombo(e: KeyboardEvent) {
               <div class="inline"><input v-model="s.network.proxyHost" class="field mono" placeholder="proxy.example.com" /><input v-model.number="s.network.proxyPort" class="field mono num sm" type="number" /></div></div>
             <div class="field-row"><div class="lbl"><span>Username</span><span class="hint">Optional.</span></div><input v-model="s.network.proxyUser" class="field mono" /></div>
             <div class="field-row"><div class="lbl"><span>Password</span><span class="hint">Kept in the OS keystore.</span></div>
-              <div class="inline"><input v-model="proxyPassword" class="field mono" type="password" :placeholder="hasProxyPassword ? 'saved — type to replace' : ''" />
+              <div class="inline"><PasswordInput v-model="proxyPassword" class="field mono" aria-label="Proxy password" :placeholder="hasProxyPassword ? 'saved — type to replace' : ''" />
                 <button class="btn" @click="saveProxyPassword">{{ proxyPassword ? 'Save' : hasProxyPassword ? 'Remove' : 'Save' }}</button></div></div>
             <div v-if="s.network.proxyType !== 'http'" class="field-row"><div class="lbl"><span>DNS</span></div>
               <label class="row-label"><input v-model="s.network.proxyRemoteDns" type="checkbox" class="check" /> Let the proxy resolve host names</label></div>
@@ -312,33 +291,7 @@ function captureCombo(e: KeyboardEvent) {
             </div></div>
         </template>
 
-        <template v-else-if="ui.settingsSection === 'certificates'">
-          <div class="field-row"><div class="lbl"><span>Trusted CAs</span><span class="hint">Added to Java's own list, for company or self-signed certificates.</span></div>
-            <div class="col">
-              <div v-for="f in s.certificates.caFiles" :key="f" class="inline"><span class="mono path">{{ f }}</span>
-                <button class="btn ghost sm icon" aria-label="Remove" @click="s.certificates.caFiles = s.certificates.caFiles.filter((x) => x !== f)"><Icon :path="mdiClose" :size="12" /></button></div>
-              <div><button class="btn" @click="addCaFile"><Icon :path="mdiFileCertificateOutline" :size="14" />Add PEM files…</button></div>
-            </div></div>
-          <div class="field-row"><div class="lbl"><span>Client certificates</span><span class="hint">Sent to hosts that ask for one (mutual TLS). A .p12 or .pfx file, or a PEM certificate with its PEM key. Passphrases go to the OS keystore.</span></div>
-            <div class="col">
-              <div v-for="(c, i) in s.certificates.clients" :key="i" class="inline"><span class="mono">{{ c.host }}</span><span class="faint path">{{ c.certFile }}{{ c.keyFile ? ' + ' + c.keyFile : '' }}</span>
-                <button class="btn ghost sm icon" aria-label="Remove" @click="s.certificates.clients.splice(i, 1)"><Icon :path="mdiClose" :size="12" /></button></div>
-              <div class="cert-form">
-                <input v-model="newCert.host" class="field mono" placeholder="api.example.com or *.example.com" aria-label="Host" />
-                <input v-model="newCert.passphrase" class="field mono" type="password" placeholder="Passphrase (if any)" aria-label="Passphrase" />
-                <span />
-                <button class="btn file-btn" :title="newCert.certFile || undefined" @click="pickCert('certFile')">
-                  <Icon :path="mdiFileCertificateOutline" :size="14" />
-                  <span class="ellipsis">{{ newCert.certFile ? newCert.certFile.split(/[\\/]/).pop() : 'Certificate…' }}</span>
-                </button>
-                <button class="btn file-btn" :title="newCert.keyFile || undefined" @click="pickCert('keyFile')">
-                  <Icon :path="mdiKeyOutline" :size="14" />
-                  <span class="ellipsis">{{ newCert.keyFile ? newCert.keyFile.split(/[\\/]/).pop() : 'Private key…' }}</span>
-                </button>
-                <button class="btn primary" @click="addCert"><Icon :path="mdiPlus" :size="14" />Add</button>
-              </div>
-            </div></div>
-        </template>
+        <CertificatesSettings v-else-if="ui.settingsSection === 'certificates'" :certificates="s.certificates" />
 
         <template v-else-if="ui.settingsSection === 'data'">
           <div class="field-row"><div class="lbl"><span>History</span><span class="hint">Sends kept per workspace.</span></div>
@@ -561,29 +514,9 @@ function captureCombo(e: KeyboardEvent) {
 .wide-field {
   max-width: 360px;
 }
-.path {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 420px;
-}
 /* a button alone in a row is as wide as its text */
 .field-row > .btn {
   justify-self: start;
-}
-.file-btn {
-  min-width: 0;
-  justify-content: flex-start;
-  font-weight: 400;
-}
-.ellipsis {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cert-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 6px;
 }
 .content.flush {
   display: flex;

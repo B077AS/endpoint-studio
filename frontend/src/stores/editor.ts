@@ -3,7 +3,7 @@ import { api, type ExecutionResult, type RequestSpec } from '../api';
 import { errorText } from '../jolt';
 import { newRequest, normalizeRequest } from '../model';
 import { clone, debounce, uid } from '../util';
-import { byId, reloadTree, reveal, tree } from './tree';
+import { byId, reloadTree, renameItem, reveal, tree } from './tree';
 import { confirmDialog, promptDialog, toast, toastError } from './ui';
 import { activeEnvironment, currentId, loadEnvironments, ws } from './workspace';
 
@@ -89,8 +89,11 @@ export async function openItem(itemId: string, focus = true): Promise<void> {
   const doc = makeDoc(itemId, itemId, item.name, item.protocol === 'soap' ? 'soap' : 'http', spec, saved);
   editor.open.push(doc);
   track(doc);
-  if (focus) activate(doc.key);
-  reveal(itemId);
+  // restoring the open requests (no focus) leaves the tree as it was left: nothing is expanded for them
+  if (focus) {
+    activate(doc.key);
+    reveal(itemId);
+  }
   persistOpen();
 }
 
@@ -341,6 +344,18 @@ export async function restoreOpen(): Promise<void> {
 export function flushDrafts(): void {
   persistOpen.flush();
   persistScratch.flush();
+}
+
+/** Renames an open request: in the tree too when it is saved in a collection. */
+export async function renameOpen(doc: OpenDoc, name: string): Promise<void> {
+  try {
+    if (doc.itemId) await renameItem(doc.itemId, name);
+    doc.name = name;
+    persistOpen();
+    persistScratch();
+  } catch (err) {
+    toastError('Could not rename', err);
+  }
 }
 
 export function renameDoc(itemId: string, name: string): void {

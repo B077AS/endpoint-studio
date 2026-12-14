@@ -1,13 +1,10 @@
 <script setup lang="ts">
 // The SOAP parts of a request: the action, and WS-Security (UsernameToken, Timestamp).
-import { mdiEyeOffOutline, mdiEyeOutline } from '@mdi/js';
-import { ref } from 'vue';
 import type { RequestSpec } from '../../api';
-import Icon from '../ui/Icon.vue';
+import PasswordInput from '../ui/PasswordInput.vue';
 import Picker from '../ui/Picker.vue';
 
 const props = defineProps<{ spec: RequestSpec; part: 'action' | 'security' }>();
-const show = ref(false);
 
 function ws() {
   if (!props.spec.wsSecurity) {
@@ -46,10 +43,7 @@ function ws() {
       <div class="row"><span class="label">Username</span><input v-model="ws().username" class="field mono" spellcheck="false" aria-label="Username" /></div>
       <div class="row">
         <span class="label">Password</span>
-        <div class="with-eye">
-          <input v-model="ws().password" class="field mono" :type="show ? 'text' : 'password'" spellcheck="false" aria-label="Password" />
-          <button class="btn ghost sm icon eye" :aria-label="show ? 'Hide' : 'Show'" @click="show = !show"><Icon :path="show ? mdiEyeOffOutline : mdiEyeOutline" :size="14" /></button>
-        </div>
+        <PasswordInput v-model="ws().password" class="field mono" aria-label="Password" />
       </div>
       <div class="row">
         <span class="label">Password type</span>
@@ -110,20 +104,5 @@ function ws() {
 }
 .num {
   width: 100px;
-}
-.with-eye {
-  position: relative;
-  display: flex;
-}
-.with-eye .field {
-  flex: 1;
-  padding-right: 32px;
-}
-.eye {
-  position: absolute;
-  right: 3px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-3);
 }
 </style>

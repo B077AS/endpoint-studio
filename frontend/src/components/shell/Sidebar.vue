@@ -167,7 +167,9 @@ function label(method: string) {
   cursor: pointer;
   border-left: 2px solid transparent;
 }
-.open-row:hover {
+/* a row stays marked while its menu is open */
+.open-row:hover,
+.open-row[data-state='open'] {
   background: var(--bg-hover);
 }
 .open-row.active {
@@ -209,6 +211,7 @@ function label(method: string) {
   color: var(--text-2);
 }
 .open-row:hover .close,
+.open-row[data-state='open'] .close,
 .open-row.active .close {
   visibility: visible;
 }

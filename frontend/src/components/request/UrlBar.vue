@@ -104,7 +104,7 @@ function closeCard() {
 }
 
 function onOutside(e: PointerEvent) {
-  if (card.value && cardEl.value && !cardEl.value.contains(e.target as Node)) {
+  if (card.value && cardEl.value && !cardEl.value.contains(e.target as Node) && !(e.target as Element).closest('[data-edit-menu]')) {
     pinned.value = false;
     card.value = null;
   }
