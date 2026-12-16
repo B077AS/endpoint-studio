@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Adding a client certificate, in a small dialog over Settings. Mounted only while open, so it always starts empty.
-import { mdiPlus } from '@mdi/js';
+// Adding or editing a client certificate, in a small dialog over Settings. Mounted only while open, so it starts from the given
+// certificate (editing) or empty (adding).
+import { mdiCheck, mdiPlus } from '@mdi/js';
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { api } from '../../api';
 import { toastError } from '../../stores/ui';
@@ -9,13 +10,26 @@ import Icon from '../ui/Icon.vue';
 import Modal from '../ui/Modal.vue';
 import PasswordInput from '../ui/PasswordInput.vue';
 
-const emit = defineEmits<{ close: []; add: [cert: { host: string; certFile: string; keyFile: string | null }, passphrase: string] }>();
+const props = defineProps<{ cert?: { host: string; certFile: string; keyFile?: string | null }; hasPassphrase?: boolean }>();
+const emit = defineEmits<{ close: []; save: [cert: { host: string; certFile: string; keyFile: string | null }, passphrase: string] }>();
 
-const cert = reactive({ host: '', certFile: '', keyFile: '', passphrase: '' });
+const editing = !!props.cert;
+const cert = reactive({ host: props.cert?.host ?? '', certFile: props.cert?.certFile ?? '', keyFile: props.cert?.keyFile ?? '', passphrase: '' });
+
 const hostInput = ref<HTMLInputElement | null>(null);
 const ready = computed(() => !!cert.host.trim() && !!cert.certFile);
 
-onMounted(() => nextTick(() => hostInput.value?.focus()));
+onMounted(async () => {
+  nextTick(() => hostInput.value?.focus());
+  // editing: show the saved passphrase, so it only needs typing again when it changes
+  if (editing && props.hasPassphrase) {
+    try {
+      cert.passphrase = (await api.getSecret(`cert/${props.cert!.host}`)).value;
+    } catch (e) {
+      toastError('Could not read the saved passphrase', e);
+    }
+  }
+});
 
 async function pick(which: 'certFile' | 'keyFile') {
   try {
@@ -27,12 +41,12 @@ async function pick(which: 'certFile' | 'keyFile') {
 }
 
 function submit() {
-  if (ready.value) emit('add', { host: cert.host.trim(), certFile: cert.certFile, keyFile: cert.keyFile || null }, cert.passphrase);
+  if (ready.value) emit('save', { host: cert.host.trim(), certFile: cert.certFile, keyFile: cert.keyFile || null }, cert.passphrase);
 }
 </script>
 
 <template>
-  <Modal :open="true" title="Add client certificate" width="460px" layer="dialog" @update:open="(o) => !o && emit('close')">
+  <Modal :open="true" :title="editing ? 'Edit client certificate' : 'Add client certificate'" width="460px" layer="dialog" @update:open="(o) => !o && emit('close')">
     <form class="form" @submit.prevent="submit">
       <label class="item">
         <span>Host</span>
@@ -52,7 +66,7 @@ function submit() {
       </div>
       <div class="actions">
         <button type="button" class="btn" @click="emit('close')">Cancel</button>
-        <button type="submit" class="btn primary" :disabled="!ready"><Icon :path="mdiPlus" :size="14" />Add certificate</button>
+        <button type="submit" class="btn primary" :disabled="!ready"><Icon :path="editing ? mdiCheck : mdiPlus" :size="14" />{{ editing ? 'Save changes' : 'Add certificate' }}</button>
       </div>
     </form>
   </Modal>

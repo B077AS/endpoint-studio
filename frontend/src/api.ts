@@ -400,6 +400,7 @@ export const api = {
   settings: () => call<{ settings: Settings; secretsPersistent: boolean; secretsNote: string }>('settings.get'),
   saveSettings: (s: Settings) => call<{ settings: Settings }>('settings.save', s as unknown as Record<string, unknown>),
   setSecret: (key: string, value: string) => call<{ ok: true }>('secret.set', { key, value }),
+  getSecret: (key: string) => call<{ value: string }>('secret.get', { key }),
   hasSecret: (key: string) => call<{ has: boolean }>('secret.has', { key }),
 
   // workspaces

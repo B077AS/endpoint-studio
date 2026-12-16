@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Settings → Certificates: a table of trusted CA files and a table of client certificates.
-import { mdiClose, mdiFileCertificateOutline, mdiPlus } from '@mdi/js';
+import { mdiClose, mdiFileCertificateOutline, mdiPencilOutline, mdiPlus } from '@mdi/js';
 import { reactive, ref, watch } from 'vue';
 import { api, type Settings } from '../../api';
 import { toastError } from '../../stores/ui';
@@ -10,6 +10,8 @@ import ClientCertModal from './ClientCertModal.vue';
 
 const props = defineProps<{ certificates: Settings['certificates'] }>();
 const adding = ref(false);
+// index of the client certificate being edited, or null
+const editing = ref<number | null>(null);
 // which hosts have a passphrase in the keystore
 const saved = reactive<Record<string, boolean>>({});
 
@@ -34,14 +36,19 @@ async function addCaFiles() {
   }
 }
 
-async function addClient(cert: Settings['certificates']['clients'][number], passphrase: string) {
+async function saveClient(cert: Settings['certificates']['clients'][number], passphrase: string) {
   try {
     if (passphrase) {
       await api.setSecret(`cert/${cert.host}`, passphrase);
       saved[cert.host] = true;
+    } else if (editing.value !== null) {
+      // a new host has no passphrase until one is entered; look it up again
+      saved[cert.host] = (await api.hasSecret(`cert/${cert.host}`).catch(() => ({ has: false }))).has;
     }
-    props.certificates.clients.push(cert);
+    if (editing.value === null) props.certificates.clients.push(cert);
+    else props.certificates.clients[editing.value] = cert;
     adding.value = false;
+    editing.value = null;
   } catch (e) {
     toastError('Could not save the passphrase', e);
   }
@@ -76,13 +83,23 @@ async function addClient(cert: Settings['certificates']['clients'][number], pass
         <span class="mono cut" :title="c.host">{{ c.host }}</span>
         <span class="mono cut muted" :title="c.keyFile ? `${c.certFile}\n${c.keyFile}` : c.certFile">{{ fileName(c.certFile) }}{{ c.keyFile ? ' + ' + fileName(c.keyFile) : '' }}</span>
         <span class="faint">{{ saved[c.host] ? 'Saved' : 'None' }}</span>
-        <button class="btn ghost sm icon" :aria-label="`Remove ${c.host}`" @click="certificates.clients.splice(i, 1)"><Icon :path="mdiClose" :size="12" /></button>
+        <span class="actions">
+          <button class="btn ghost sm icon" :aria-label="`Edit ${c.host}`" title="Edit" @click="editing = i"><Icon :path="mdiPencilOutline" :size="12" /></button>
+          <button class="btn ghost sm icon" :aria-label="`Remove ${c.host}`" title="Remove" @click="certificates.clients.splice(i, 1)"><Icon :path="mdiClose" :size="12" /></button>
+        </span>
       </div>
       <div v-if="!certificates.clients.length" class="none">No client certificates.</div>
     </div>
   </section>
 
-  <ClientCertModal v-if="adding" @close="adding = false" @add="addClient" />
+  <ClientCertModal v-if="adding" @close="adding = false" @save="saveClient" />
+  <ClientCertModal
+    v-else-if="editing !== null && certificates.clients[editing]"
+    :cert="certificates.clients[editing]"
+    :has-passphrase="saved[certificates.clients[editing].host]"
+    @close="editing = null"
+    @save="saveClient"
+  />
 </template>
 
 <style scoped>
@@ -128,13 +145,17 @@ p {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 24px;
 }
 .clients .tr {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) 80px 24px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) 80px 52px;
 }
 .tr.head {
   min-height: 28px;
   background: var(--bg-subtle);
   color: var(--text-3);
   font-size: var(--fs-sm);
+}
+.actions {
+  display: flex;
+  gap: 2px;
 }
 .cut {
   overflow: hidden;
