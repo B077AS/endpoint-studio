@@ -53,15 +53,17 @@ public final class App {
     private final Application app;
     private final SettingsStore settings;
     private final Studio studio;
+    private final Path dataDir;
     private final boolean dev;
     private final boolean smoke;
     private volatile WebWindow main;
     private volatile Rpc mainRpc;
 
-    private App(Application app, SettingsStore settings, Studio studio, boolean dev, boolean smoke) {
+    private App(Application app, SettingsStore settings, Studio studio, Path dataDir, boolean dev, boolean smoke) {
         this.app = app;
         this.settings = settings;
         this.studio = studio;
+        this.dataDir = dataDir;
         this.dev = dev;
         this.smoke = smoke;
     }
@@ -86,7 +88,7 @@ public final class App {
         Studio studio = new Studio(dataDir, settings, secrets);
 
         Application app = Application.create(options);
-        App instance = new App(app, settings, studio, dev, smoke);
+        App instance = new App(app, settings, studio, dataDir, dev, smoke);
         studio.setAuthorizationUi(new LoopbackAuthorizationUi(instance::openInBrowser, Duration.ofMinutes(5)));
         try {
             app.run(instance::start);
@@ -178,7 +180,7 @@ public final class App {
     private void registerWindow(Rpc rpc, WebWindow window, AtomicBoolean shown, CompletableFuture<Void> ready) {
         rpc.on("app.info", call -> Map.of("os", System.getProperty("os.name") + " " + System.getProperty("os.version"),
                 "java", System.getProperty("java.version") + " (" + System.getProperty("java.vendor", "") + ")",
-                "version", appVersion(), "jolt", joltVersion(), "dataDir", settingsDir()));
+                "version", appVersion(), "jolt", joltVersion(), "dataDir", dataDir.toAbsolutePath().toString()));
         rpc.on("window.ready", call -> {
             if (shown.compareAndSet(false, true)) {
                 OnScreen.show(app, window);
@@ -345,10 +347,6 @@ public final class App {
     private static String appVersion() {
         String v = App.class.getPackage().getImplementationVersion();
         return v == null ? "dev" : v;
-    }
-
-    private String settingsDir() {
-        return System.getProperty("studio.data", "");
     }
 
     /** Waits for the page, prints what it rendered and closes the window. */
