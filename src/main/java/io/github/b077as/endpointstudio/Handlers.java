@@ -237,6 +237,13 @@ final class Handlers {
             studio.executor.resetConnections();
             return OK;
         });
+        // only certificate passphrases can be read back (to fill the edit dialog); other secrets stay write-only
+        rpc.on("secret.get", Secret.class, p -> {
+            if (!p.key().startsWith("cert/")) {
+                throw RpcException.badParams("unknown secret " + p.key());
+            }
+            return Map.of("value", studio.secrets.get(p.key()).orElse(""));
+        });
         rpc.on("secret.has", Secret.class, p -> Map.of("has", studio.secrets.get(p.key()).isPresent()));
 
         // workspaces
