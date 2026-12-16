@@ -12,13 +12,18 @@ withDefaults(defineProps<{ open: boolean; title: string; width?: string; height?
   description: '',
 });
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
+
+// toasts sit outside the dialog: dismissing one or selecting its text must not close it
+function keepOpenForToasts(e: CustomEvent<{ originalEvent: Event }>) {
+  if ((e.detail.originalEvent.target as Element | null)?.closest?.('[data-toasts]')) e.preventDefault();
+}
 </script>
 
 <template>
   <DialogRoot :open="open" @update:open="(v) => emit('update:open', v)">
     <DialogPortal>
       <DialogOverlay class="overlay" :class="`on-${layer}-layer`" />
-      <DialogContent class="modal" :class="`on-${layer}-layer`" :style="{ width, height }" @open-auto-focus.prevent>
+      <DialogContent class="modal" :class="`on-${layer}-layer`" :style="{ width, height }" @open-auto-focus.prevent @interact-outside="keepOpenForToasts">
         <header class="head">
           <DialogTitle class="title">{{ title }}</DialogTitle>
           <slot name="head" />

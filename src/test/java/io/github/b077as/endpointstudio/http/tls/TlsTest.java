@@ -20,7 +20,9 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyStore;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -126,6 +128,49 @@ class TlsTest {
                 null, null, true);
         TlsFactory.TlsConfigException e = assertThrows(TlsFactory.TlsConfigException.class, () -> factory.setup(bad));
         assertTrue(e.getMessage().contains("client certificate"), e.getMessage());
+    }
+
+    @Test
+    void keyStoresWithoutAPassphrase() throws Exception {
+        Path empty = rewrite("empty.p12", "", "");
+        TlsFactory.check(new TlsConfig.ClientCert(empty.toString(), null, null));
+        TlsFactory.check(new TlsConfig.ClientCert(empty.toString(), null, ""));
+        assertThrows(TlsFactory.TlsConfigException.class, () -> TlsFactory.check(new TlsConfig.ClientCert(empty.toString(), null, "stale")));
+    }
+
+    @Test
+    void aKeyWithItsOwnPassphraseIsAClearError() throws Exception {
+        Path two = rewrite("two.p12", "storepass", "keypass");
+        TlsFactory.TlsConfigException e = assertThrows(TlsFactory.TlsConfigException.class,
+                () -> TlsFactory.check(new TlsConfig.ClientCert(two.toString(), null, "storepass")));
+        assertTrue(e.getMessage().contains("could not be decrypted"), e.getMessage());
+    }
+
+    @Test
+    void aStoreWithoutAKeyIsAClearError() throws Exception {
+        KeyStore store = KeyStore.getInstance("PKCS12");
+        store.load(null, null);
+        Path file = dir.resolve("nokey.p12");
+        try (OutputStream out = Files.newOutputStream(file)) {
+            store.store(out, "secret".toCharArray());
+        }
+        TlsFactory.TlsConfigException e = assertThrows(TlsFactory.TlsConfigException.class,
+                () -> TlsFactory.check(new TlsConfig.ClientCert(file.toString(), null, "secret")));
+        assertTrue(e.getMessage().contains("No private key"), e.getMessage());
+    }
+
+    /** The test client certificate saved again with other passphrases for the file and for its key. */
+    private static Path rewrite(String name, String storePassword, String keyPassword) throws Exception {
+        KeyStore store = KeyStore.getInstance("PKCS12");
+        try (InputStream in = Files.newInputStream(certs.clientStore)) {
+            store.load(in, TestCerts.PASSWORD.toCharArray());
+        }
+        store.setKeyEntry("k", store.getKey("k", TestCerts.PASSWORD.toCharArray()), keyPassword.toCharArray(), store.getCertificateChain("k"));
+        Path file = dir.resolve(name);
+        try (OutputStream out = Files.newOutputStream(file)) {
+            store.store(out, storePassword.toCharArray());
+        }
+        return file;
     }
 
     @Test

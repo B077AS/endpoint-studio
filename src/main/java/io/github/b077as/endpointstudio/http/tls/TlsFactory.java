@@ -25,6 +25,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyStore;
 import java.security.PrivateKey;
+import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -32,6 +33,7 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -195,9 +197,33 @@ public final class TlsFactory {
             }
             store.setKeyEntry("client", key, password, chain.toArray(Certificate[]::new));
         }
+        // without this a file whose key Java cannot read would silently send no certificate
+        boolean hasKey = false;
+        for (String alias : Collections.list(store.aliases())) {
+            hasKey |= store.isKeyEntry(alias);
+        }
+        if (!hasKey) {
+            throw new TlsConfigException("No private key could be read from " + cert.certFile()
+                    + " (Java cannot read an unencrypted key in a .p12 file: export it with a passphrase, or use a PEM certificate and key)", null);
+        }
         KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        kmf.init(store, password);
+        try {
+            kmf.init(store, password);
+        } catch (UnrecoverableKeyException e) {
+            // the file opened, but its key did not: a file without an integrity check, or a key with its own password
+            throw new TlsConfigException("The private key in " + cert.certFile() + " could not be decrypted: the passphrase is wrong, "
+                    + "or the key has a different password than the file", e);
+        }
         return kmf.getKeyManagers();
+    }
+
+    /** Opens a client certificate the way a request would; throws a {@link TlsConfigException} saying why it cannot be used. */
+    public static void check(TlsConfig.ClientCert cert) {
+        try {
+            keyManagers(cert);
+        } catch (GeneralSecurityException e) {
+            throw new TlsConfigException("The client certificate could not be used: " + e.getMessage(), e);
+        }
     }
 
     /** A PEM private key: PKCS#8 ({@code PRIVATE KEY}) or encrypted PKCS#8 ({@code ENCRYPTED PRIVATE KEY}), RSA, EC or EdDSA. */

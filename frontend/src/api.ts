@@ -402,6 +402,7 @@ export const api = {
   setSecret: (key: string, value: string) => call<{ ok: true }>('secret.set', { key, value }),
   getSecret: (key: string) => call<{ value: string }>('secret.get', { key }),
   hasSecret: (key: string) => call<{ has: boolean }>('secret.has', { key }),
+  testCert: (certFile: string, keyFile: string | null, passphrase: string) => call<{ ok: boolean; message: string }>('cert.test', { certFile, keyFile, passphrase }),
 
   // workspaces
   workspaces: () => call<{ workspaces: Workspace[] }>('workspace.list'),

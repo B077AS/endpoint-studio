@@ -5,7 +5,7 @@ import Icon from '../ui/Icon.vue';
 </script>
 
 <template>
-  <div class="host" aria-live="polite">
+  <div class="host" data-toasts aria-live="polite">
     <TransitionGroup name="slide">
       <div v-for="t in ui.toasts" :key="t.id" class="note" :class="{ warn: t.warning }" :role="t.warning ? 'alert' : 'status'">
         <Icon :path="t.warning ? mdiAlertCircleOutline : mdiInformationOutline" :size="18" class="mark" />
