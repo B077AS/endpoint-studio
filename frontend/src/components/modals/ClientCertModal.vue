@@ -1,30 +1,60 @@
 <script setup lang="ts">
 // Adding or editing a client certificate, in a small dialog over Settings. Mounted only while open, so it starts from the given
 // certificate (editing) or empty (adding).
-import { mdiCheck, mdiPlus } from '@mdi/js';
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { mdiAlertCircleOutline, mdiCheck, mdiPlus } from '@mdi/js';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { api } from '../../api';
-import { toastError } from '../../stores/ui';
+import { toast, toastError } from '../../stores/ui';
 import { fileName } from '../../util';
 import Icon from '../ui/Icon.vue';
 import Modal from '../ui/Modal.vue';
 import PasswordInput from '../ui/PasswordInput.vue';
 
-const props = defineProps<{ cert?: { host: string; certFile: string; keyFile?: string | null }; hasPassphrase?: boolean }>();
+const props = defineProps<{ cert?: { host: string; certFile: string; keyFile?: string | null }; taken: string[] }>();
 const emit = defineEmits<{ close: []; save: [cert: { host: string; certFile: string; keyFile: string | null }, passphrase: string] }>();
 
 const editing = !!props.cert;
 const cert = reactive({ host: props.cert?.host ?? '', certFile: props.cert?.certFile ?? '', keyFile: props.cert?.keyFile ?? '', passphrase: '' });
 
 const hostInput = ref<HTMLInputElement | null>(null);
-const ready = computed(() => !!cert.host.trim() && !!cert.certFile);
+// until the saved passphrase is read, saving would take the empty field for a removed passphrase
+const loading = ref(editing);
+// passphrases are kept by host, so two certificates cannot share one
+const duplicate = computed(() => props.taken.includes(cert.host.trim()));
+const ready = computed(() => !!cert.host.trim() && !!cert.certFile && !duplicate.value && !loading.value);
+
+const testing = ref(false);
+// shown on the button itself, and the reason for a failure in a toast, so the dialog keeps its size
+const result = ref<boolean | null>(null);
+// a result only holds for what was tested
+watch(
+  () => [cert.certFile, cert.keyFile, cert.passphrase],
+  () => (result.value = null),
+);
+
+async function test() {
+  const tested = [cert.certFile, cert.keyFile, cert.passphrase] as const;
+  testing.value = true;
+  try {
+    const r = await api.testCert(tested[0], tested[1] || null, tested[2]);
+    if (tested[0] === cert.certFile && tested[1] === cert.keyFile && tested[2] === cert.passphrase) {
+      result.value = r.ok;
+      if (!r.ok) toast('The certificate could not be opened', r.message, true);
+    }
+  } catch (e) {
+    toastError('Could not test the certificate', e);
+  } finally {
+    testing.value = false;
+  }
+}
 
 onMounted(async () => {
   nextTick(() => hostInput.value?.focus());
   // editing: show the saved passphrase, so it only needs typing again when it changes
-  if (editing && props.hasPassphrase) {
+  if (editing) {
     try {
       cert.passphrase = (await api.getSecret(`cert/${props.cert!.host}`)).value;
+      loading.value = false;
     } catch (e) {
       toastError('Could not read the saved passphrase', e);
     }
@@ -49,7 +79,7 @@ function submit() {
   <Modal :open="true" :title="editing ? 'Edit client certificate' : 'Add client certificate'" width="460px" layer="dialog" @update:open="(o) => !o && emit('close')">
     <form class="form" @submit.prevent="submit">
       <label class="item">
-        <span>Host</span>
+        <span>Host <span v-if="duplicate" class="bad" role="alert">already has a certificate</span></span>
         <input ref="hostInput" v-model="cert.host" class="field mono" placeholder="api.example.com or *.example.com" spellcheck="false" />
       </label>
       <div v-for="f in ([['certFile', 'Certificate', '.p12, .pfx or PEM'], ['keyFile', 'Private key', 'only for a PEM certificate']] as const)" :key="f[0]" class="item">
@@ -62,7 +92,12 @@ function submit() {
       </div>
       <div class="item">
         <span>Passphrase <span class="faint">if any, kept in the OS keystore</span></span>
-        <PasswordInput v-model="cert.passphrase" class="field mono" aria-label="Passphrase" />
+        <div class="file">
+          <PasswordInput v-model="cert.passphrase" class="field mono" aria-label="Passphrase" />
+          <button type="button" class="btn" :class="{ good: result === true, bad: result === false }" :disabled="!cert.certFile || testing" title="Try to open the certificate with this passphrase" @click="test">
+            <Icon v-if="result !== null" :path="result ? mdiCheck : mdiAlertCircleOutline" :size="14" />{{ testing ? 'Testing…' : result === null ? 'Test' : result ? 'Works' : 'Failed' }}
+          </button>
+        </div>
       </div>
       <div class="actions">
         <button type="button" class="btn" @click="emit('close')">Cancel</button>
@@ -93,6 +128,15 @@ function submit() {
   align-items: center;
   gap: 8px;
 }
+/* PasswordInput's own wrapper: class on the component goes to its input */
+.file :deep(.pw) {
+  flex: 1;
+}
+.file > .btn {
+  flex: none;
+  justify-content: center;
+  width: 92px;
+}
 .name {
   flex: 1;
   min-width: 0;
@@ -100,10 +144,19 @@ function submit() {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.good {
+  color: var(--ok);
+}
+.bad {
+  color: var(--danger);
+}
 .actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 4px;
+  /* a footer like the other dialogs: it stays inside the form, so the divider reaches over its padding */
+  margin: 4px -16px -16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
 }
 </style>

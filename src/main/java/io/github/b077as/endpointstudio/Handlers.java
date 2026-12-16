@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.b077as.endpointstudio.http.tls.TlsConfig;
+import io.github.b077as.endpointstudio.http.tls.TlsFactory;
 import io.github.b077as.endpointstudio.auth.OAuth2;
 import io.github.b077as.endpointstudio.checks.JsonPath;
 import io.github.b077as.endpointstudio.checks.XmlSupport;
@@ -217,6 +219,10 @@ final class Handlers {
         Secret { required(key, "key"); }
     }
 
+    record CertTest(String certFile, String keyFile, String passphrase) {
+        CertTest { required(certFile, "certFile"); }
+    }
+
     // --------------------------------------------------------------------------------------------------------- registration
 
     static void register(Rpc rpc, Studio studio, Files2 files) {
@@ -245,6 +251,16 @@ final class Handlers {
             return Map.of("value", studio.secrets.get(p.key()).orElse(""));
         });
         rpc.on("secret.has", Secret.class, p -> Map.of("has", studio.secrets.get(p.key()).isPresent()));
+
+        // tries a client certificate with the passphrase in the dialog, which may not be saved yet
+        rpc.on("cert.test", CertTest.class, p -> {
+            try {
+                TlsFactory.check(new TlsConfig.ClientCert(p.certFile(), p.keyFile(), p.passphrase()));
+                return Map.of("ok", true, "message", "");
+            } catch (IllegalArgumentException e) {
+                return Map.of("ok", false, "message", String.valueOf(e.getMessage()));
+            }
+        });
 
         // workspaces
         rpc.on("workspace.list", call -> Map.of("workspaces", studio.workspaces.list()));

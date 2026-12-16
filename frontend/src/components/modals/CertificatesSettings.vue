@@ -36,19 +36,33 @@ async function addCaFiles() {
   }
 }
 
-async function saveClient(cert: Settings['certificates']['clients'][number], passphrase: string) {
+// forgets the passphrase of a host that no certificate uses any more, so it is not picked up again later
+async function forget(host: string) {
+  if (props.certificates.clients.some((c) => c.host === host)) return;
+  await api.setSecret(`cert/${host}`, '');
+  delete saved[host];
+}
+
+async function removeClient(index: number) {
+  const [removed] = props.certificates.clients.splice(index, 1);
   try {
-    if (passphrase) {
-      await api.setSecret(`cert/${cert.host}`, passphrase);
-      saved[cert.host] = true;
-    } else if (editing.value !== null) {
-      // a new host has no passphrase until one is entered; look it up again
-      saved[cert.host] = (await api.hasSecret(`cert/${cert.host}`).catch(() => ({ has: false }))).has;
-    }
+    await forget(removed.host);
+  } catch (e) {
+    toastError('Could not remove the passphrase', e);
+  }
+}
+
+async function saveClient(cert: Settings['certificates']['clients'][number], passphrase: string) {
+  const previous = editing.value === null ? null : props.certificates.clients[editing.value].host;
+  try {
+    // an empty passphrase removes the saved one
+    await api.setSecret(`cert/${cert.host}`, passphrase);
+    saved[cert.host] = !!passphrase;
     if (editing.value === null) props.certificates.clients.push(cert);
     else props.certificates.clients[editing.value] = cert;
     adding.value = false;
     editing.value = null;
+    if (previous !== null && previous !== cert.host) await forget(previous);
   } catch (e) {
     toastError('Could not save the passphrase', e);
   }
@@ -85,18 +99,18 @@ async function saveClient(cert: Settings['certificates']['clients'][number], pas
         <span class="faint">{{ saved[c.host] ? 'Saved' : 'None' }}</span>
         <span class="actions">
           <button class="btn ghost sm icon" :aria-label="`Edit ${c.host}`" title="Edit" @click="editing = i"><Icon :path="mdiPencilOutline" :size="12" /></button>
-          <button class="btn ghost sm icon" :aria-label="`Remove ${c.host}`" title="Remove" @click="certificates.clients.splice(i, 1)"><Icon :path="mdiClose" :size="12" /></button>
+          <button class="btn ghost sm icon" :aria-label="`Remove ${c.host}`" title="Remove" @click="removeClient(i)"><Icon :path="mdiClose" :size="12" /></button>
         </span>
       </div>
       <div v-if="!certificates.clients.length" class="none">No client certificates.</div>
     </div>
   </section>
 
-  <ClientCertModal v-if="adding" @close="adding = false" @save="saveClient" />
+  <ClientCertModal v-if="adding" :taken="certificates.clients.map((c) => c.host)" @close="adding = false" @save="saveClient" />
   <ClientCertModal
     v-else-if="editing !== null && certificates.clients[editing]"
     :cert="certificates.clients[editing]"
-    :has-passphrase="saved[certificates.clients[editing].host]"
+    :taken="certificates.clients.filter((_, i) => i !== editing).map((c) => c.host)"
     @close="editing = null"
     @save="saveClient"
   />
