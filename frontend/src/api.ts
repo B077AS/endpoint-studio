@@ -359,7 +359,7 @@ export interface Settings {
     noProxy: string[];
     resolve: Record<string, string>;
   };
-  certificates: { caFiles: string[]; clients: { host: string; certFile: string; keyFile?: string | null }[] };
+  certificates: { caFiles: string[]; clients: { host: string; certFile: string; keyFile?: string | null; name?: string | null }[]; caNames: Record<string, string> };
 }
 
 export interface PickedFile {

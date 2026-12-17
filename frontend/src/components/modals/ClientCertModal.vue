@@ -2,7 +2,7 @@
 // Adding or editing a client certificate, in a small dialog over Settings. Mounted only while open, so it starts from the given
 // certificate (editing) or empty (adding).
 import { mdiAlertCircleOutline, mdiCheck, mdiPlus } from '@mdi/js';
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { api } from '../../api';
 import { toast, toastError } from '../../stores/ui';
 import { fileName } from '../../util';
@@ -10,13 +10,12 @@ import Icon from '../ui/Icon.vue';
 import Modal from '../ui/Modal.vue';
 import PasswordInput from '../ui/PasswordInput.vue';
 
-const props = defineProps<{ cert?: { host: string; certFile: string; keyFile?: string | null }; taken: string[] }>();
-const emit = defineEmits<{ close: []; save: [cert: { host: string; certFile: string; keyFile: string | null }, passphrase: string] }>();
+const props = defineProps<{ cert?: { host: string; certFile: string; keyFile?: string | null; name?: string | null }; taken: string[] }>();
+const emit = defineEmits<{ close: []; save: [cert: { host: string; certFile: string; keyFile: string | null; name: string | null }, passphrase: string] }>();
 
 const editing = !!props.cert;
-const cert = reactive({ host: props.cert?.host ?? '', certFile: props.cert?.certFile ?? '', keyFile: props.cert?.keyFile ?? '', passphrase: '' });
+const cert = reactive({ name: props.cert?.name ?? '', host: props.cert?.host ?? '', certFile: props.cert?.certFile ?? '', keyFile: props.cert?.keyFile ?? '', passphrase: '' });
 
-const hostInput = ref<HTMLInputElement | null>(null);
 // until the saved passphrase is read, saving would take the empty field for a removed passphrase
 const loading = ref(editing);
 // passphrases are kept by host, so two certificates cannot share one
@@ -49,7 +48,6 @@ async function test() {
 }
 
 onMounted(async () => {
-  nextTick(() => hostInput.value?.focus());
   // editing: show the saved passphrase, so it only needs typing again when it changes
   if (editing) {
     try {
@@ -71,7 +69,7 @@ async function pick(which: 'certFile' | 'keyFile') {
 }
 
 function submit() {
-  if (ready.value) emit('save', { host: cert.host.trim(), certFile: cert.certFile, keyFile: cert.keyFile || null }, cert.passphrase);
+  if (ready.value) emit('save', { host: cert.host.trim(), certFile: cert.certFile, keyFile: cert.keyFile || null, name: cert.name.trim() || null }, cert.passphrase);
 }
 </script>
 
@@ -79,8 +77,12 @@ function submit() {
   <Modal :open="true" :title="editing ? 'Edit client certificate' : 'Add client certificate'" width="460px" layer="dialog" @update:open="(o) => !o && emit('close')">
     <form class="form" @submit.prevent="submit">
       <label class="item">
+        <span>Name <span class="faint">optional</span></span>
+        <input v-model="cert.name" class="field" placeholder="Staging gateway" spellcheck="false" />
+      </label>
+      <label class="item">
         <span>Host <span v-if="duplicate" class="bad" role="alert">already has a certificate</span></span>
-        <input ref="hostInput" v-model="cert.host" class="field mono" placeholder="api.example.com or *.example.com" spellcheck="false" />
+        <input v-model="cert.host" class="field mono" placeholder="api.example.com or *.example.com" spellcheck="false" />
       </label>
       <div v-for="f in ([['certFile', 'Certificate', '.p12, .pfx or PEM'], ['keyFile', 'Private key', 'only for a PEM certificate']] as const)" :key="f[0]" class="item">
         <span>{{ f[1] }} <span class="faint">{{ f[2] }}</span></span>

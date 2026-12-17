@@ -57,12 +57,12 @@ public record Settings(String preference, String accent, String density, String 
     }
 
     /** Settings → Certificates. Passphrases are in the keystore under {@code cert/<hostPattern>}. */
-    public record Certificates(List<String> caFiles, List<ClientCert> clients) {
+    public record Certificates(List<String> caFiles, List<ClientCert> clients, Map<String, String> caNames) {
 
-        public record ClientCert(String host, String certFile, String keyFile) {}
+        public record ClientCert(String host, String certFile, String keyFile, String name) {}
 
         public static Certificates defaults() {
-            return new Certificates(List.of(), List.of());
+            return new Certificates(List.of(), List.of(), Map.of());
         }
     }
 
