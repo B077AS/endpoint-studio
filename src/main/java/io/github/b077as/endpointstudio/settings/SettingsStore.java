@@ -155,11 +155,21 @@ public final class SettingsStore {
             for (Settings.Certificates.ClientCert cc : c.clients()) {
                 if (cc != null && cc.host() != null && !cc.host().isBlank() && cc.certFile() != null && !cc.certFile().isBlank()) {
                     clients.add(new Settings.Certificates.ClientCert(cc.host().strip(), cc.certFile().strip(),
-                            cc.keyFile() == null || cc.keyFile().isBlank() ? null : cc.keyFile().strip()));
+                            cc.keyFile() == null || cc.keyFile().isBlank() ? null : cc.keyFile().strip(),
+                            cc.name() == null || cc.name().isBlank() ? null : cc.name().strip()));
                 }
             }
         }
-        return new Settings.Certificates(List.copyOf(cas), List.copyOf(clients));
+        // only names of authority files that are still listed
+        Map<String, String> caNames = new LinkedHashMap<>();
+        if (c.caNames() != null) {
+            c.caNames().forEach((file, name) -> {
+                if (cas.contains(file) && name != null && !name.isBlank()) {
+                    caNames.put(file, name.strip());
+                }
+            });
+        }
+        return new Settings.Certificates(List.copyOf(cas), List.copyOf(clients), Map.copyOf(caNames));
     }
 
     private static int clamp(int v, int lo, int hi) {

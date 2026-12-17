@@ -176,7 +176,7 @@ function captureCombo(e: KeyboardEvent) {
 </script>
 
 <template>
-  <Modal :open="true" title="Settings" width="920px" height="660px" @update:open="(o) => emit('update:open', o)">
+  <Modal :open="true" title="Settings" width="1120px" height="660px" @update:open="(o) => emit('update:open', o)">
     <div class="layout">
       <nav class="nav" aria-label="Settings sections">
         <button v-for="sec in SECTIONS" :key="sec.id" :class="{ on: ui.settingsSection === sec.id }" @click="ui.settingsSection = sec.id"><Icon :path="sec.icon" :size="15" />{{ sec.label }}</button>
