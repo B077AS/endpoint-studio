@@ -360,6 +360,7 @@ export interface Settings {
     noProxy: string[];
     resolve: Record<string, string>;
   };
+  updates: { checkAtStartup: boolean };
   certificates: { caFiles: string[]; clients: { host: string; certFile: string; keyFile?: string | null; name?: string | null }[]; caNames: Record<string, string> };
 }
 
@@ -393,6 +394,11 @@ export const api = {
     call<{ ok: true }>('window.setTheme', t),
   setLayout: (sidebarWidth: number, splitPercent: number) => call<{ ok: true }>('window.setLayout', { sidebarWidth, splitPercent }),
   info: () => call<{ os: string; java: string; version: string; jolt: string; dataDir: string }>('app.info'),
+  updateStatus: () => call<{ supported: boolean; reason?: string; version?: string; lastChecked?: number; downloaded?: string }>('update.status'),
+  updateCheck: () => call<{ available: boolean; version: string; size: number; downloaded: boolean; checkedAt: number }>('update.check'),
+  updateDownload: () => call<{ version: string }>('update.download'),
+  updateNotes: (refresh: boolean) => call<{ releases: { version: string; date: string; body: string; url: string }[] }>('update.notes', { refresh }),
+  updateRestart: () => call<{ ok: true }>('update.restart'),
   openExternal: (url: string) => call<{ ok: true }>('app.openExternal', { url }),
   readClipboard: () => call<{ text: string }>('clipboard.readText'),
   writeClipboard: (text: string) => call<{ ok: true }>('clipboard.writeText', { text }),

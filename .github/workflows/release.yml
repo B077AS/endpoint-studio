@@ -1,4 +1,4 @@
-# Release pipeline for Endpoint Studio: the app (repo root) and its launcher (launcher/), shipped as a self-updating install built with
+# Release pipeline for Endpoint Studio: the app (repo root), shipped as a self-updating install built with
 # jpack (https://github.com/B077AS/jpack). The two files people download are EndpointStudio-Setup.exe (Windows) and
 # EndpointStudio.AppImage (Linux).
 # Everything else on the release is what installed copies update from.
@@ -7,15 +7,15 @@
 #   One job per platform, because jpack builds for the machine it runs on (the Java runtime is made with that machine's jlink and
 #   the stub it ships is native). Each job
 #     1. sets the Maven version from the tag (the tag is the single source of truth; jpack versions the release with it),
-#     2. takes the Endpoint Studio jar and the launcher jar built once by the `jars` job,
-#     3. runs `jpack:package` over them (-Pjpack -Djpack.jar=...): a jlink runtime shared by launcher and app, the install folder
+#     2. takes the Endpoint Studio jar built once by the `jars` job,
+#     3. runs `jpack:package` over it (-Pjpack -Djpack.jar=...): a jlink runtime, the install folder
 #        and the release files,
 #     4. wraps the install folder into the download: EndpointStudio-Setup.exe (Inno Setup) on Windows, EndpointStudio.AppImage (built by jpack
 #        itself, with its block index) on Linux,
 #     5. attaches everything to the release.
 #
 #   Installed copies update from releases/latest/download/ (updateUrl in src/jpack/jpack.json): the stub fetches
-#   jpack-<platform>.json and then only the parts (jars, runtime, launcher, stub) whose hash changed. So EVERY release must carry
+#   jpack-<platform>.json and then only the parts (jar, runtime, stub) whose hash changed. So EVERY release must carry
 #   ALL files of target/jpack/release/, changed or not (a user who skipped a version needs whatever changed since theirs). The
 #   manifest is uploaded LAST: the parts it names must exist before anyone can see it.
 #
@@ -60,9 +60,9 @@ jobs:
 
   # The Endpoint Studio jar is platform independent (the Windows and the Linux Jolt backends and the built page are side by side in it), so
   # it is built ONCE here and both platform jobs package this same file: two builds would give two jars that are not byte-identical,
-  # and with them two different "app" parts on the release. The launcher is the same: one jar for both systems.
+  # and with them two different "app" parts on the release.
   jars:
-    name: Endpoint Studio and launcher jars (built once)
+    name: Endpoint Studio jar (built once)
     needs: version
     runs-on: ubuntu-latest
     env:
@@ -103,17 +103,6 @@ jobs:
           path: target/endpoint-studio-${{ needs.version.outputs.version }}.jar
           if-no-files-found: error
 
-      # The launcher's version is deliberately NOT bumped (the versions:set above does not touch launcher/), so the launcher part
-      # keeps its hash and installed copies do not download it again until the launcher changes.
-      - name: Build the launcher jar
-        run: mvn -B -ntp -f launcher/pom.xml clean package
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: launcher-jar
-          path: launcher/target/endpoint-studio-launcher.jar
-          if-no-files-found: error
-
   windows:
     name: Windows (EndpointStudio-Setup.exe + update files)
     needs: [version, jars]
@@ -143,11 +132,6 @@ jobs:
           name: app-jar
           path: prebuilt
 
-      - uses: actions/download-artifact@v5
-        with:
-          name: launcher-jar
-          path: launcher/target
-
       - name: Set the version from the tag
         run: mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
 
@@ -159,9 +143,8 @@ jobs:
           ls -l target/jpack/release
           test -s target/jpack/release/jpack-windows-x64.json
           test -d target/jpack/image/windows-x64
-          # The two jars are published as they are (rawParts in jpack.json), not as zips.
+          # The jar is published as it is (rawParts in jpack.json), not as zips.
           test -s "target/jpack/release/endpoint-studio-$VERSION.jar"
-          test -s target/jpack/release/endpoint-studio-launcher.jar
           grep -q '"packed": false' target/jpack/release/jpack-windows-x64.json
           # The packaged runtime must hold every JDK module Endpoint Studio needs (modules in src/jpack/jpack.json is a hand-kept list,
           # because jdeps cannot see TLS curves or extra response charsets). A missing one only shows at run time as a NoClassDefFoundError.
@@ -238,11 +221,6 @@ jobs:
           name: app-jar
           path: prebuilt
 
-      - uses: actions/download-artifact@v5
-        with:
-          name: launcher-jar
-          path: launcher/target
-
       - name: Set the version from the tag
         run: mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
 
@@ -254,7 +232,6 @@ jobs:
           ls -l target/jpack/release
           test -s target/jpack/release/jpack-linux-x64.json
           test -s "target/jpack/release/endpoint-studio-$VERSION.jar"
-          test -s target/jpack/release/endpoint-studio-launcher.jar
           grep -q '"packed": false' target/jpack/release/jpack-linux-x64.json
           need=$(jdeps --multi-release 25 --ignore-missing-deps --print-module-deps "prebuilt/endpoint-studio-$VERSION.jar" | tr ',' '\n')
           have=$(target/jpack/image/linux-x64/runtime/bin/java --list-modules | sed 's/@.*//')

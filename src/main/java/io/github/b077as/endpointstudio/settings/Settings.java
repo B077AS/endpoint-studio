@@ -22,7 +22,8 @@ import java.util.Set;
  */
 public record Settings(String preference, String accent, String density, String scheme, int backgroundRgb, int textRgb, int fontSize,
                        String codeFont, boolean wrap, String responsePosition, String openRequests, boolean coloredMethods, int historyKeep,
-                       int sidebarWidth, int splitPercent, Requests requests, Network network, Certificates certificates) {
+                       int sidebarWidth, int splitPercent, Requests requests, Network network, Certificates certificates,
+                       Updates updates) {
 
     public static final Set<String> PREFERENCES = Set.of("system", "light", "dark");
     public static final Set<String> ACCENTS = Set.of("none", "blue", "teal", "green", "amber", "orange", "red", "pink", "violet");
@@ -58,6 +59,14 @@ public record Settings(String preference, String accent, String density, String 
         }
     }
 
+    /** Settings → Updates. A missing block (a settings file from before updates existed) means the defaults. */
+    public record Updates(boolean checkAtStartup) {
+
+        public static Updates defaults() {
+            return new Updates(true);
+        }
+    }
+
     /** Settings → Certificates. Passphrases are in the keystore under {@code cert/<hostPattern>}. */
     public record Certificates(List<String> caFiles, List<ClientCert> clients, Map<String, String> caNames) {
 
@@ -70,16 +79,16 @@ public record Settings(String preference, String accent, String density, String 
 
     public static Settings defaults() {
         return new Settings("system", "none", "comfortable", null, 0, 0, 13, "JetBrains Mono", true, "auto", "sidebar", false, 500, 300, 50,
-                Requests.defaults(), Network.defaults(), Certificates.defaults());
+                Requests.defaults(), Network.defaults(), Certificates.defaults(), Updates.defaults());
     }
 
     public Settings withTheme(String newPreference, String newAccent, String newScheme, int background, int text) {
         return new Settings(newPreference, newAccent, density, newScheme, background, text, fontSize, codeFont, wrap, responsePosition,
-                openRequests, coloredMethods, historyKeep, sidebarWidth, splitPercent, requests, network, certificates);
+                openRequests, coloredMethods, historyKeep, sidebarWidth, splitPercent, requests, network, certificates, updates);
     }
 
     public Settings withLayout(int newSidebarWidth, int newSplitPercent) {
         return new Settings(preference, accent, density, scheme, backgroundRgb, textRgb, fontSize, codeFont, wrap, responsePosition,
-                openRequests, coloredMethods, historyKeep, newSidebarWidth, newSplitPercent, requests, network, certificates);
+                openRequests, coloredMethods, historyKeep, newSidebarWidth, newSplitPercent, requests, network, certificates, updates);
     }
 }

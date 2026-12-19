@@ -8,6 +8,11 @@ export interface Toast {
   title: string;
   text?: string;
   warning?: boolean;
+  /** Buttons under the text; the note stays until one is pressed or it is closed. */
+  actions?: { label: string; primary?: boolean; run: () => void }[];
+  /** 0..1 draws a bar; null a bar that only moves. Such a note stays until it is dismissed. */
+  progress?: number | null;
+  sticky?: boolean;
 }
 
 export type ModalName = 'settings' | 'environments' | 'cookies' | 'container' | 'history-entry' | 'import' | 'export' | 'code' | null;
@@ -33,10 +38,23 @@ export const ui = reactive({
 
 let toastId = 0;
 
-export function toast(title: string, text?: string, warning = false): void {
+export function toast(title: string, text?: string, warning = false): number {
   const id = ++toastId;
   ui.toasts.push({ id, title, text, warning });
   setTimeout(() => dismissToast(id), warning ? 8000 : 4000);
+  return id;
+}
+
+/** A note that stays until dismissed: with buttons, and/or a progress bar. Returns its id. */
+export function stickyToast(title: string, text: string | undefined, extra: Pick<Toast, 'actions' | 'progress'> = {}): number {
+  const id = ++toastId;
+  ui.toasts.push({ id, title, text, sticky: true, ...extra });
+  return id;
+}
+
+export function changeToast(id: number, change: Partial<Pick<Toast, 'title' | 'text' | 'actions' | 'progress'>>): void {
+  const t = ui.toasts.find((x) => x.id === id);
+  if (t) Object.assign(t, change);
 }
 
 export function toastError(title: string, error: unknown): void {

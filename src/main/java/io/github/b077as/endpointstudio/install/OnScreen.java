@@ -8,8 +8,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Shows the main window and tells the jpack stub that it is on screen. The launcher started Endpoint Studio next to itself
- * ({@code Jpack.startNow}) and stays open until it hears this, so there is no moment with nothing on screen between the two.
+ * Shows the main window and tells the jpack stub that it is on screen. Only an install that is still being started by an old launcher
+ * (before the launcher was dropped) waits for this; a stub that starts the app directly ignores it.
  *
  * <p>Said once per run. Without a stub (IDE, {@code mvn exec:exec}, {@code java -jar}) only the window is shown.
  */

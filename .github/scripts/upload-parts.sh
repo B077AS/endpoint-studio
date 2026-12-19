@@ -2,8 +2,8 @@
 # Uploads the update files of one platform (everything in the jpack release folder except the manifest, which the
 # workflow uploads last) to the release $TAG.
 #
-# The Windows and the Linux job both upload the Endpoint Studio jar and the launcher jar: they are the very same files (built once by
-# the `client` job), so they have the same name. A file that is already on the release is left alone instead of being
+# The Windows and the Linux job both upload the Endpoint Studio jar: it is the very same file (built once by
+# the `jars` job), so it has the same name. A file that is already on the release is left alone instead of being
 # deleted and uploaded again, which would leave a moment in which the other job's manifest names a missing file. Part
 # names carry no hash, so "already there" is checked against the SHA-256 GitHub reports for the asset: a file with the
 # same name and different bytes fails the job instead of leaving the two manifests disagreeing.

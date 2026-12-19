@@ -187,7 +187,6 @@
   <profiles>
     <profile>
       <!-- The self-updating install, built with jpack (settings in src/jpack/jpack.json).
-             mvn -f launcher/pom.xml clean package     (first: the launcher jar)
              mvn clean package -Pjpack -DskipTests -->
       <id>jpack</id>
       <build>

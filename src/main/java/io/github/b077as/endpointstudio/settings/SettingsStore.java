@@ -92,7 +92,7 @@ public final class SettingsStore {
         int split = s.splitPercent() == 0 ? d.splitPercent() : clamp(s.splitPercent(), 25, 75);
         return new Settings(preference, accent, density, scheme, s.backgroundRgb() & 0xFFFFFF, s.textRgb() & 0xFFFFFF, fontSize, codeFont,
                 s.wrap(), position, openRequests, s.coloredMethods(), keep, sidebar, split, requests(s.requests()), network(s.network()),
-                certificates(s.certificates()));
+                certificates(s.certificates()), s.updates() == null ? Settings.Updates.defaults() : s.updates());
     }
 
     private static Settings.Requests requests(Settings.Requests r) {

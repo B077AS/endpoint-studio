@@ -4,7 +4,12 @@ import Check from '../ui/Check.vue';
 // and are saved on this computer.
 import {
   mdiCertificateOutline,
+  mdiAlertCircleOutline,
+  mdiCheck,
   mdiClose,
+  mdiDownloadOutline,
+  mdiRefresh,
+  mdiRestart,
   mdiDatabaseOutline,
   mdiDeleteOutline,
   mdiApplicationOutline,
@@ -31,6 +36,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { ACCENTS } from '../../accents';
 import { api, type Settings } from '../../api';
 import { toast, toastError, ui } from '../../stores/ui';
+import { checkForUpdate, downloadUpdate, restartToUpdate, updates } from '../../stores/updates';
 import { saveSettings, ws } from '../../stores/workspace';
 import { adoptSettings, appearance, fontAvailable, scheme } from '../../theme';
 import { clone, debounce } from '../../util';
@@ -41,6 +47,7 @@ import PasswordInput from '../ui/PasswordInput.vue';
 import Picker from '../ui/Picker.vue';
 import Segmented from '../ui/Segmented.vue';
 import CertificatesSettings from './CertificatesSettings.vue';
+import UpdateNotes from './UpdateNotes.vue';
 
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
 
@@ -51,11 +58,34 @@ const SECTIONS = [
   { id: 'certificates', label: 'Certificates', icon: mdiCertificateOutline },
   { id: 'data', label: 'Data & history', icon: mdiDatabaseOutline },
   { id: 'shortcuts', label: 'Shortcuts', icon: mdiKeyboardOutline },
+  { id: 'updates', label: 'Updates', icon: mdiRefresh },
   { id: 'about', label: 'About', icon: mdiInformationOutline },
 ];
 
 const s = reactive<Settings>(clone(ws.settings!));
 const info = ref<{ os: string; java: string; version: string; jolt: string; dataDir: string } | null>(null);
+
+// ---- updates
+const updateState = computed(() => {
+  const u = updates;
+  if (!u.supported) return { icon: mdiInformationOutline, tone: '', title: 'Updates are not available here', text: u.reason || 'This one was started from a build folder.' };
+  if (u.ready) return { icon: mdiCheck, tone: 'warn', title: `Version ${u.ready} is ready to install`, text: 'It is installed when Endpoint Studio restarts. Your open requests come back as they were.' };
+  if (u.downloading) return { icon: mdiDownloadOutline, tone: '', title: `Downloading ${u.latest}…`, text: 'You can keep working. Nothing changes until you restart.' };
+  if (u.available) return { icon: mdiDownloadOutline, tone: 'warn', title: `Version ${u.latest} is available`, text: `You have ${u.current}. Downloading does not change anything until you restart.` };
+  if (u.checking) return { icon: mdiRefresh, tone: '', title: 'Looking for updates…', text: 'Asking GitHub for the latest release.' };
+  if (u.error) return { icon: mdiAlertCircleOutline, tone: 'bad', title: 'Could not check for updates', text: 'Check your connection or proxy settings and try again.' };
+  if (u.lastChecked) return { icon: mdiCheck, tone: '', title: 'You are up to date', text: `Endpoint Studio ${u.current} is the newest release.` };
+  return { icon: mdiRefresh, tone: '', title: 'Not checked yet', text: 'Look for a newer release of Endpoint Studio.' };
+});
+const updateRows = computed(() => {
+  const u = updates;
+  const latest = u.ready ? ['Downloaded', u.ready] : ['Latest release', u.available ? u.latest : u.checking ? '…' : u.lastChecked && !u.error ? u.current : 'Not checked'];
+  const rows: [string, string, boolean][] = [['Installed', u.current || 'dev', true]];
+  if (u.supported) rows.push([latest[0], latest[1], latest[1] !== 'Not checked'], ['Last checked', u.lastChecked ? new Date(u.lastChecked).toLocaleString() : 'Never', false]);
+  return rows;
+});
+const updatePercent = computed(() => (updates.total ? Math.round((updates.received / updates.total) * 100) : 0));
+const megabytes = (n: number) => (n / 1048576).toFixed(1);
 
 // ---- about
 const REPOSITORY = 'https://github.com/B077AS/endpoint-studio';
@@ -182,7 +212,7 @@ function captureCombo(e: KeyboardEvent) {
       <nav class="nav" aria-label="Settings sections">
         <button v-for="sec in SECTIONS" :key="sec.id" :class="{ on: ui.settingsSection === sec.id }" @click="ui.settingsSection = sec.id"><Icon :path="sec.icon" :size="15" />{{ sec.label }}</button>
       </nav>
-      <div class="content" :class="{ flush: ui.settingsSection === 'shortcuts' }">
+      <div class="content" :class="{ flush: ui.settingsSection === 'shortcuts', fill: ui.settingsSection === 'updates' }">
         <template v-if="ui.settingsSection === 'appearance'">
           <div class="field-row">
             <div class="lbl"><span>Theme</span><span class="hint">System follows Windows or your Linux desktop.</span></div>
@@ -324,6 +354,38 @@ function captureCombo(e: KeyboardEvent) {
             </template>
             <p v-if="!shortcutGroups.length" class="faint sc-empty">No shortcut matches.</p>
             </div>
+          </div>
+        </template>
+
+        <template v-else-if="ui.settingsSection === 'updates'">
+          <div class="upd">
+            <div class="upd-top">
+              <div class="upd-ico" :class="updateState.tone"><Icon :path="updateState.icon" :size="16" :class="{ spin: updates.checking }" /></div>
+              <div class="upd-text"><b>{{ updateState.title }}</b><span>{{ updateState.text }}</span></div>
+              <div class="upd-btns">
+                <button v-if="updates.ready" class="btn primary" @click="restartToUpdate()"><Icon :path="mdiRestart" :size="14" />Restart to update</button>
+                <template v-else>
+                  <button class="btn" :disabled="!updates.supported || updates.checking || updates.downloading" @click="checkForUpdate()"><Icon :path="mdiRefresh" :size="14" />{{ updates.available ? 'Check again' : updates.error ? 'Try again' : 'Check for updates' }}</button>
+                  <button v-if="updates.available" class="btn primary" :disabled="updates.downloading" @click="downloadUpdate()"><Icon :path="mdiDownloadOutline" :size="14" />Download{{ updates.size ? ` (${megabytes(updates.size)} MB)` : '' }}</button>
+                </template>
+              </div>
+            </div>
+            <div v-if="updates.downloading" class="upd-prog">
+              <div class="upd-bar"><i :class="{ idle: !updates.total }" :style="updates.total ? { width: updatePercent + '%' } : undefined" /></div>
+              <div v-if="updates.total" class="upd-meta"><span>{{ megabytes(updates.received) }} of {{ megabytes(updates.total) }} MB</span><span>{{ updatePercent }}%</span></div>
+            </div>
+            <div v-if="updates.error && !updates.checking" class="upd-err">{{ updates.error }}</div>
+            <div class="upd-rows">
+              <div v-for="row in updateRows" :key="row[0]" class="about-row"><span class="k">{{ row[0] }}</span><span class="v" :class="{ mono: row[2] }">{{ row[1] }}</span></div>
+            </div>
+          </div>
+
+          <UpdateNotes v-if="updates.supported" />
+
+          <h4 class="about-section">Automatic checks</h4>
+          <div class="field-row">
+            <div class="lbl"><span>Check for updates</span></div>
+            <label class="row-label"><Check v-model="s.updates.checkAtStartup" /> When Endpoint Studio opens</label>
           </div>
         </template>
 
@@ -523,6 +585,15 @@ function captureCombo(e: KeyboardEvent) {
 .field-row > .btn {
   justify-self: start;
 }
+/* Updates: the release notes take what is left and scroll inside their own box, so the page itself never scrolls */
+.content.fill {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.content.fill > :not(.notes-wrap) {
+  flex: none;
+}
 .content.flush {
   display: flex;
   flex-direction: column;
@@ -607,6 +678,100 @@ function captureCombo(e: KeyboardEvent) {
 }
 h3 {
   margin: 16px 0 6px;
+}
+.upd {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.upd-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+}
+.upd-ico {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+}
+.upd-ico.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.upd-ico.bad {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.upd-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.upd-text b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.upd-text span {
+  color: var(--text-2);
+}
+.upd-btns {
+  display: flex;
+  gap: 8px;
+}
+.upd-prog {
+  padding: 0 16px 16px;
+}
+.upd-bar {
+  height: 4px;
+  background: var(--bg-selected);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.upd-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.upd-bar i.idle {
+  width: 35%;
+  animation: upd-slide 1.1s ease-in-out infinite alternate;
+}
+@keyframes upd-slide {
+  to {
+    transform: translateX(185%);
+  }
+}
+.upd-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.upd-err {
+  padding: 0 16px 14px;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+.upd-rows {
+  border-top: 1px solid var(--border);
+}
+.spin {
+  animation: upd-spin 1s linear infinite;
+}
+@keyframes upd-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .about-head {
   display: flex;

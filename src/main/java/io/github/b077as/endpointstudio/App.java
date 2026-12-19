@@ -2,6 +2,8 @@ package io.github.b077as.endpointstudio;
 
 import io.github.b077as.endpointstudio.auth.LoopbackAuthorizationUi;
 import io.github.b077as.endpointstudio.install.OnScreen;
+import io.github.b077as.endpointstudio.install.ReleaseNotes;
+import io.github.b077as.endpointstudio.install.Updates;
 import io.github.b077as.endpointstudio.secrets.SecretStore;
 import io.github.b077as.endpointstudio.settings.Settings;
 import io.github.b077as.endpointstudio.settings.SettingsStore;
@@ -58,12 +60,15 @@ public final class App {
     private final boolean smoke;
     private volatile WebWindow main;
     private volatile Rpc mainRpc;
+    private final Updates updates;
+    private final ReleaseNotes releaseNotes = new ReleaseNotes();
 
     private App(Application app, SettingsStore settings, Studio studio, Path dataDir, boolean dev, boolean smoke) {
         this.app = app;
         this.settings = settings;
         this.studio = studio;
         this.dataDir = dataDir;
+        this.updates = new Updates(dataDir);
         this.dev = dev;
         this.smoke = smoke;
     }
@@ -77,7 +82,9 @@ public final class App {
         boolean smoke = Boolean.getBoolean("studio.smoke");
         WindowsTaskbar.setAppId(APP_ID);
 
-        AppOptions options = AppOptions.of(APP_ID).withQuietNativeLogs(true);
+        // Keeps DLLs other programs inject (audio effects, overlays) out of the process (Windows; no-op elsewhere).
+        // Every process sharing the web view data folder must use the same setting: only this one does.
+        AppOptions options = AppOptions.of(APP_ID).withQuietNativeLogs(true).withRefuseInjectedCode(true);
         String dataOverride = System.getProperty("studio.data", "");
         if (!dataOverride.isBlank()) {
             options = options.withDataDirectory(Path.of(dataOverride));
@@ -189,6 +196,18 @@ public final class App {
             ready.complete(null);
             return Handlers.OK;
         });
+        // Updating through the jpack stub: the page checks (after start-up, or on request), the user downloads, and restarting closes this
+        // window so that the stub can swap the new release in. The page asks about unsaved work before it calls update.restart.
+        updates.sendEventsTo(rpc::emit);
+        rpc.on("update.status", call -> updates.status());
+        rpc.on("update.check", call -> updates.check());
+        rpc.on("update.download", call -> updates.download());
+        rpc.on("update.notes", Refresh.class, p -> Map.of("releases", releaseNotes.releases(p.refresh())));
+        rpc.on("update.restart", call -> {
+            updates.restartAfterExit();
+            app.dispatch(window::close);
+            return Handlers.OK;
+        });
         rpc.on("window.setTheme", ThemeRequest.Wire.class, wire -> {
             ThemeRequest theme = ThemeRequest.parse(wire);
             window.setTitleBarScheme(theme.scheme());
@@ -233,6 +252,8 @@ public final class App {
             return Handlers.OK;
         });
     }
+
+    record Refresh(boolean refresh) {}
 
     record Layout(int sidebarWidth, int splitPercent) {}
 
