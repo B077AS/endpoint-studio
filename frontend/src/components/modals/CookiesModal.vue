@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // The cookie jar of the workspace: every cookie by domain, with delete, clear and add-by-hand.
 import { mdiClose, mdiDeleteOutline, mdiPlus } from '@mdi/js';
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -152,8 +153,8 @@ async function add() {
           <label class="f"><span>SameSite</span>
             <select v-model="form.sameSite" class="field"><option value="">Not set</option><option>Lax</option><option>Strict</option><option>None</option></select></label>
           <div class="checks">
-            <label class="row-label"><input v-model="form.secure" type="checkbox" class="check" />Secure</label>
-            <label class="row-label"><input v-model="form.httpOnly" type="checkbox" class="check" />HttpOnly</label>
+            <label class="row-label"><Check v-model="form.secure" />Secure</label>
+            <label class="row-label"><Check v-model="form.httpOnly" />HttpOnly</label>
           </div>
         </section>
       </form>

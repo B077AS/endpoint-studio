@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // Rows of key, value and description with an on/off checkbox (query parameters, headers, form fields, variables). A blank row at the
 // end takes new entries. "Bulk edit" switches to one "key: value" per line (lines starting with // are disabled rows).
 import { mdiClose } from '@mdi/js';
@@ -87,14 +88,7 @@ function fromBulk(text: string) {
     </div>
     <div v-for="(row, i) in display" :key="i" class="grid-row" :class="{ off: row.enabled === false, blank: i >= rows.length }">
       <span v-if="!noToggle" class="toggle-cell">
-        <input
-          v-if="i < rows.length"
-          type="checkbox"
-          class="check"
-          :checked="row.enabled !== false"
-          :aria-label="`Send ${row.key || 'this row'}`"
-          @change="update(i, 'enabled', ($event.target as HTMLInputElement).checked)"
-        />
+        <Check v-if="i < rows.length" :model-value="row.enabled !== false" :aria-label="`Send ${row.key || 'this row'}`" @update:model-value="(on) => update(i, 'enabled', on)" />
       </span>
       <span class="grid-cell">
         <Combobox

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // This request's own settings; each one left at "Default" follows Settings → Requests.
 import { computed } from 'vue';
 import type { RequestSettings } from '../../api';
@@ -96,7 +97,7 @@ function toggleAuto(name: string, on: boolean) {
       <span class="label">Automatic headers</span>
       <div class="autos">
         <label v-for="a in AUTO" :key="a" class="row-label">
-          <input type="checkbox" class="check" :checked="!autoOff.has(a.toLowerCase())" @change="toggleAuto(a, ($event.target as HTMLInputElement).checked)" />
+          <Check :model-value="!autoOff.has(a.toLowerCase())" @update:model-value="(on) => toggleAuto(a, on)" />
           <span class="mono">{{ a }}</span>
         </label>
       </div>
