@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // Settings → Updates: the release notes of the installed version and, when there is one, of the newer release (from GitHub). The box
 // takes all the room the page has left and scrolls inside itself, so the page of the modal never scrolls.
-import { mdiOpenInNew, mdiRefresh } from '@mdi/js';
+import { mdiArrowExpand, mdiOpenInNew, mdiRefresh } from '@mdi/js';
 import { computed, onMounted, ref, watch } from 'vue';
 import { api } from '../../api';
 import { parseMarkdown } from '../../markdown';
 import { toastError } from '../../stores/ui';
 import { loadNotes, notes, updates } from '../../stores/updates';
 import Icon from '../ui/Icon.vue';
+import Modal from '../ui/Modal.vue';
 import Segmented from '../ui/Segmented.vue';
+import ReleaseBody from './ReleaseBody.vue';
 
 const target = computed(() => updates.ready || (updates.available ? updates.latest : ''));
 const tabs = computed(() => {
@@ -27,6 +29,8 @@ const published = computed(() => (release.value?.date ? new Date(release.value.d
 // nothing to read (could not load, or no notes for this version): one quiet row under the table instead of a tall empty box
 const compact = computed(() => !notes.loading && (!!notes.error || !blocks.value.length));
 
+const reading = ref(false);
+
 onMounted(() => void loadNotes());
 
 async function open(url: string) {
@@ -43,6 +47,7 @@ async function open(url: string) {
     <div class="head">
       <h4>Release notes</h4>
       <Segmented v-if="tabs.length > 1" :model-value="shown" :options="tabs" aria-label="Release" @update:model-value="(v) => (picked = v)" />
+      <button v-if="blocks.length && !notes.loading && !notes.error" class="btn ghost icon read" title="Read in a larger window" aria-label="Read in a larger window" @click="reading = true"><Icon :path="mdiArrowExpand" :size="14" /></button>
     </div>
     <div class="box">
       <div v-if="notes.loading" class="body"><div v-for="w in [30, 80, 65, 72, 40]" :key="w" class="sk" :style="{ width: w + '%' }" /></div>
@@ -52,13 +57,7 @@ async function open(url: string) {
       </div>
       <div v-else class="body selectable">
         <template v-if="blocks.length">
-          <template v-for="(b, i) in blocks" :key="i">
-            <h5 v-if="b.kind === 'heading'"><template v-for="(s, j) in b.spans" :key="j"><code v-if="s.code">{{ s.text }}</code><b v-else-if="s.bold">{{ s.text }}</b><template v-else>{{ s.text }}</template></template></h5>
-            <ul v-else-if="b.kind === 'list'">
-              <li v-for="(item, k) in b.items" :key="k"><template v-for="(s, j) in item" :key="j"><code v-if="s.code">{{ s.text }}</code><b v-else-if="s.bold">{{ s.text }}</b><template v-else>{{ s.text }}</template></template></li>
-            </ul>
-            <p v-else><template v-for="(s, j) in b.spans" :key="j"><code v-if="s.code">{{ s.text }}</code><b v-else-if="s.bold">{{ s.text }}</b><template v-else>{{ s.text }}</template></template></p>
-          </template>
+          <ReleaseBody :blocks="blocks" />
         </template>
         <p v-else class="faint">{{ release ? 'No release notes were written for this version.' : `There is no published release for ${shown} on GitHub.` }}</p>
       </div>
@@ -68,6 +67,15 @@ async function open(url: string) {
         <button class="link" @click="open(release.url)"><Icon :path="mdiOpenInNew" :size="13" />View on GitHub</button>
       </div>
     </div>
+
+    <Modal v-model:open="reading" :title="`Release notes ${shown}`" width="760px" height="640px">
+      <div class="reader selectable"><ReleaseBody :blocks="blocks" /></div>
+      <template #footer>
+        <span class="faint">Published {{ published }}</span>
+        <span class="grow" />
+        <button v-if="release" class="link" @click="open(release.url)"><Icon :path="mdiOpenInNew" :size="13" />View on GitHub</button>
+      </template>
+    </Modal>
   </div>
 </template>
 
@@ -122,37 +130,13 @@ async function open(url: string) {
 .compact .body p {
   margin: 0;
 }
-.body h5 {
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 600;
+.reader {
+  padding: 14px 20px;
+  font-size: 14px;
+  line-height: 1.55;
 }
-.body h5:not(:first-child) {
-  margin-top: 14px;
-}
-.body ul {
-  margin: 0;
-  padding-left: 18px;
-  color: var(--text-2);
-}
-.body li {
-  margin: 3px 0;
-}
-.body p {
-  margin: 0 0 8px;
-  color: var(--text-2);
-}
-.body b {
-  color: var(--text);
-  font-weight: 500;
-}
-.body code {
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-  padding: 0 4px;
-  border-radius: 3px;
-  background: var(--bg-selected);
-  color: var(--text);
+.read {
+  margin-left: 8px;
 }
 .sk {
   height: 10px;

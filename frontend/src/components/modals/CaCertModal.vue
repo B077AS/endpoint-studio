@@ -32,7 +32,7 @@ function submit() {
 </script>
 
 <template>
-  <Modal :open="true" :title="editing ? 'Edit certificate authority' : 'Add certificate authority'" width="460px" layer="dialog" @update:open="(o) => !o && emit('close')">
+  <Modal :open="true" :title="editing ? 'Edit certificate authority' : 'Add certificate authority'" width="460px" @update:open="(o) => !o && emit('close')">
     <form class="form" @submit.prevent="submit">
       <label class="item">
         <span>Name <span class="faint">optional</span></span>

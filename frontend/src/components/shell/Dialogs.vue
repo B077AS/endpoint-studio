@@ -41,7 +41,7 @@ function submit() {
 </script>
 
 <template>
-  <Modal :open="!!ui.dialog" :title="ui.dialog?.title ?? ''" width="440px" layer="dialog" @update:open="(o) => !o && finish(null)">
+  <Modal :open="!!ui.dialog" :title="ui.dialog?.title ?? ''" width="440px" @update:open="(o) => !o && finish(null)">
     <form class="dialog" @submit.prevent="submit">
       <p v-if="ui.dialog?.text" class="text">{{ ui.dialog.text }}</p>
       <input v-if="ui.dialog?.kind === 'prompt'" ref="input" v-model="value" class="field" :placeholder="ui.dialog.placeholder" />
