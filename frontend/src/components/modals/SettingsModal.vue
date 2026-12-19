@@ -380,7 +380,7 @@ function captureCombo(e: KeyboardEvent) {
             </div>
           </div>
 
-          <UpdateNotes v-if="updates.supported" />
+          <UpdateNotes />
 
           <h4 class="about-section">Automatic checks</h4>
           <div class="field-row">

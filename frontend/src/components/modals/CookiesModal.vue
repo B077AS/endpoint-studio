@@ -154,7 +154,7 @@ async function add() {
         </div>
       </section>
     </div>
-    <Modal :open="!!inspected" title="Cookie" width="560px" layer="dialog" @update:open="(o) => { if (!o) inspected = null; }">
+    <Modal :open="!!inspected" title="Cookie" width="560px" @update:open="(o) => { if (!o) inspected = null; }">
       <div v-if="inspected" class="detail">
         <section>
           <h4>Cookie</h4>
@@ -195,7 +195,7 @@ async function add() {
         <button class="btn" type="button" @click="inspected = null">Close</button>
       </template>
     </Modal>
-    <Modal :open="adding" title="Add cookie" width="520px" layer="dialog" @update:open="(o) => (adding = o)">
+    <Modal :open="adding" title="Add cookie" width="520px" @update:open="(o) => (adding = o)">
       <form id="add-cookie" class="form" @submit.prevent="add">
         <section>
           <h4>Cookie</h4>
