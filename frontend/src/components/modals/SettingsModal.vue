@@ -32,7 +32,7 @@ import { ACCENTS } from '../../accents';
 import { api, type Settings } from '../../api';
 import { toast, toastError, ui } from '../../stores/ui';
 import { saveSettings, ws } from '../../stores/workspace';
-import { adoptSettings, appearance, scheme } from '../../theme';
+import { adoptSettings, appearance, fontAvailable, scheme } from '../../theme';
 import { clone, debounce } from '../../util';
 import Icon from '../ui/Icon.vue';
 import LogoMark from '../ui/LogoMark.vue';
@@ -215,7 +215,7 @@ function captureCombo(e: KeyboardEvent) {
           <div class="field-row">
             <div class="lbl"><span>Code font</span><span class="hint">For URLs, bodies and responses.</span></div>
             <div class="inline wrap">
-              <Picker v-model="s.codeFont" :options="FONTS.map((f) => ({ value: f, label: f }))" class="wide" />
+              <Picker v-model="s.codeFont" :options="FONTS.map((f) => ({ value: f, label: f, hint: fontAvailable(f) ? undefined : 'not installed' }))" class="wide" />
               <label class="row-label"><Check v-model="s.wrap" /> Wrap long lines</label>
             </div>
           </div>

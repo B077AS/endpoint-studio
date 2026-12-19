@@ -39,7 +39,7 @@ function applyTheme(): void {
   root.style.setProperty('--fs-sm', `${appearance.fontSize - 1}px`);
   root.style.setProperty(
     '--mono',
-    `'${appearance.codeFont}', 'JetBrains Mono', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', ui-monospace, monospace`,
+    `'${appearance.codeFont}', monospace`,
   );
 
   const css = getComputedStyle(root);
@@ -74,4 +74,21 @@ export function initTheme(): void {
     applyTheme,
     { immediate: true, flush: 'sync' },
   );
+}
+
+/** Fonts bundled with the app (styles/fonts.css): always there. The others are the system's. */
+const BUNDLED = new Set(['JetBrains Mono', 'Fira Code', 'Source Code Pro', 'Ubuntu Mono', 'monospace']);
+let canvas: CanvasRenderingContext2D | null = null;
+
+/** Whether a code font can be drawn: bundled, or installed (its width differs from both generic fallbacks it would otherwise get). */
+export function fontAvailable(name: string): boolean {
+  if (BUNDLED.has(name)) return true;
+  canvas ??= document.createElement('canvas').getContext('2d');
+  if (!canvas) return true;
+  const sample = 'mmmmmmmmmmlli0Oo';
+  const width = (font: string) => {
+    canvas!.font = `72px ${font}`;
+    return canvas!.measureText(sample).width;
+  };
+  return width(`'${name}', monospace`) !== width('monospace') || width(`'${name}', serif`) !== width('serif');
 }
