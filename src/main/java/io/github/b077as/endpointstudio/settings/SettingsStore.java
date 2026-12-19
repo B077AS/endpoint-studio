@@ -86,11 +86,12 @@ public final class SettingsStore {
         int fontSize = s.fontSize() == 0 ? d.fontSize() : clamp(s.fontSize(), 12, 16);
         String codeFont = Settings.CODE_FONTS.contains(s.codeFont()) ? s.codeFont() : d.codeFont();
         String position = Settings.POSITIONS.contains(s.responsePosition()) ? s.responsePosition() : d.responsePosition();
+        String openRequests = Settings.OPEN_MODES.contains(s.openRequests()) ? s.openRequests() : d.openRequests();
         int keep = s.historyKeep() == 0 ? d.historyKeep() : clamp(s.historyKeep(), 10, 100_000);
         int sidebar = s.sidebarWidth() == 0 ? d.sidebarWidth() : clamp(s.sidebarWidth(), 240, 520);
         int split = s.splitPercent() == 0 ? d.splitPercent() : clamp(s.splitPercent(), 25, 75);
         return new Settings(preference, accent, density, scheme, s.backgroundRgb() & 0xFFFFFF, s.textRgb() & 0xFFFFFF, fontSize, codeFont,
-                s.wrap(), position, s.coloredMethods(), keep, sidebar, split, requests(s.requests()), network(s.network()),
+                s.wrap(), position, openRequests, s.coloredMethods(), keep, sidebar, split, requests(s.requests()), network(s.network()),
                 certificates(s.certificates()));
     }
 

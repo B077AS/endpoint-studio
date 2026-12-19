@@ -328,6 +328,7 @@ export interface Settings {
   codeFont: string;
   wrap: boolean;
   responsePosition: 'auto' | 'right' | 'below';
+  openRequests: 'sidebar' | 'tabs';
   coloredMethods: boolean;
   historyKeep: number;
   sidebarWidth: number;

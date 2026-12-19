@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The left column: the requests that are open (instead of a tab strip), the collection tree or the history, and links to the rest.
+// The left column: the requests that are open (unless Settings put them in a tab strip), the collection tree or the history, and links to the rest.
 import {
   mdiClose,
   mdiCloseBoxMultipleOutline,
@@ -34,6 +34,7 @@ import { newCollection, newRequestIn } from '../../actions';
 import { activate, closeDoc, editor, isDirty, save } from '../../stores/editor';
 import { childrenOf, tree } from '../../stores/tree';
 import { openModal, ui } from '../../stores/ui';
+import { ws } from '../../stores/workspace';
 import Icon from '../ui/Icon.vue';
 import HistoryList from './HistoryList.vue';
 import TreeNode from './TreeNode.vue';
@@ -54,7 +55,7 @@ function label(method: string) {
 
 <template>
   <aside class="sidebar" data-sidebar>
-    <section v-if="editor.open.length" class="open">
+    <section v-if="editor.open.length && ws.settings?.openRequests !== 'tabs'" class="open">
       <div class="heading"><span>Open</span><span class="count">{{ editor.open.length }}</span></div>
       <ContextMenuRoot v-for="doc in editor.open" :key="doc.key">
       <ContextMenuTrigger as-child>

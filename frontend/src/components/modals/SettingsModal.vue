@@ -224,6 +224,10 @@ function captureCombo(e: KeyboardEvent) {
             <label class="row-label"><Check v-model="s.coloredMethods" /> Colour HTTP methods and syntax</label>
           </div>
           <div class="field-row">
+            <div class="lbl"><span>Open requests</span><span class="hint">{{ s.openRequests === 'tabs' ? 'A tab bar above the request. Close a tab with its x; the arrow at the right lists every open request.' : 'Listed in an Open group at the top of the sidebar, above your collections.' }}</span></div>
+            <Segmented v-model="s.openRequests" :options="[{ value: 'sidebar', label: 'In the sidebar' }, { value: 'tabs', label: 'As tabs' }]" />
+          </div>
+          <div class="field-row">
             <div class="lbl"><span>Response position</span><span class="hint">Automatic puts it below on narrow windows.</span></div>
             <Segmented v-model="s.responsePosition" :options="[{ value: 'auto', label: 'Automatic' }, { value: 'right', label: 'Side by side' }, { value: 'below', label: 'Below' }]" />
           </div>

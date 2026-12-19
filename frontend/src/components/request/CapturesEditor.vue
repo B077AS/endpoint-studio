@@ -1,13 +1,33 @@
 <script setup lang="ts">
 import Check from '../ui/Check.vue';
 // "Save values": take something from the response and keep it in a variable for later requests (an id, a token, a Location).
-import { mdiAlertCircleOutline, mdiClose, mdiPlus } from '@mdi/js';
+import { mdiAlertCircleOutline, mdiClose, mdiHelpCircleOutline, mdiPlus } from '@mdi/js';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import type { Capture, CaptureResult } from '../../api';
 import { uid } from '../../util';
 import Icon from '../ui/Icon.vue';
 import Picker from '../ui/Picker.vue';
 
 const props = defineProps<{ captures: Capture[]; results: CaptureResult[] | null }>();
+
+const showHelp = ref(false);
+const helpBox = ref<HTMLElement | null>(null);
+function away(e: Event) {
+  if (!helpBox.value?.contains(e.target as Node)) showHelp.value = false;
+}
+function esc(e: KeyboardEvent) {
+  if (e.key === 'Escape') showHelp.value = false;
+}
+watch(showHelp, (v) => {
+  const m = v ? 'addEventListener' : 'removeEventListener';
+  document[m]('mousedown', away);
+  document[m]('keydown', esc as EventListener);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', away);
+  document.removeEventListener('keydown', esc as EventListener);
+});
+const EXAMPLE = '{' + '{userId}' + '}';
 
 const SOURCES = [
   { value: 'jsonBody', label: 'JSON body' },
@@ -58,7 +78,15 @@ function result(c: Capture): CaptureResult | undefined {
     </ul>
     <div class="foot">
       <button class="btn sm" @click="add"><Icon :path="mdiPlus" :size="14" />Add value</button>
-      <span class="faint">Use a saved value anywhere as {{ '{' + '{name}' + '}' }}.</span>
+      <span class="faint">Use a saved value anywhere as {{ EXAMPLE }}.</span>
+      <div ref="helpBox" class="help-wrap">
+        <button class="btn ghost sm icon" :aria-expanded="showHelp" aria-label="How saving values works" title="How saving values works" @click="showHelp = !showHelp"><Icon :path="mdiHelpCircleOutline" :size="16" /></button>
+        <ol v-if="showHelp" class="help" role="dialog" aria-label="How saving values works">
+          <li><b>Take it from the response.</b> Pick where it comes from (JSON body, header, cookie, status code) and the path, for example <span class="mono">$.data[0].id</span>.</li>
+          <li><b>Name the variable.</b> Choose where it lives: Environment, Collection, Globals, or this session only.</li>
+          <li><b>Send the request.</b> The value is saved every time the request succeeds. Put {{ EXAMPLE }} in a URL, header or body of any later request to use it.</li>
+        </ol>
+      </div>
     </div>
   </div>
 </template>
@@ -79,7 +107,7 @@ function result(c: Capture): CaptureResult | undefined {
 }
 .rule {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   padding: 8px 6px 8px 10px;
   border-top: 1px solid var(--border);
@@ -89,11 +117,9 @@ function result(c: Capture): CaptureResult | undefined {
 }
 .toggle {
   flex: none;
-  margin-top: calc((var(--control) - 14px) / 2);
 }
 .remove {
   flex: none;
-  margin-top: calc((var(--control) - 24px) / 2);
   color: var(--text-3);
 }
 /* the fields of a row on a grid, so they line up from row to row: one line when the section is wide, two when it is narrow
@@ -173,6 +199,35 @@ function result(c: Capture): CaptureResult | undefined {
 }
 .outcome.fail .got {
   color: inherit;
+}
+.help-wrap {
+  position: relative;
+  margin-left: auto;
+}
+.help-wrap > .btn {
+  color: var(--text-3);
+}
+.help {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  width: min(360px, 80vw);
+  margin: 0;
+  padding: 12px 14px 12px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.help b {
+  color: var(--text);
+  font-weight: 600;
 }
 .foot {
   display: flex;

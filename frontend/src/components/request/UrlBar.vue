@@ -258,10 +258,10 @@ defineExpose({ focus: () => input.value?.focus() });
 .mirror,
 .url {
   position: absolute;
-  inset: 0;
+  inset: 6px 0; /* a margin above and below, so the selection highlight does not run the full height of the field */
   padding: 0 10px;
   font-size: 13px;
-  line-height: 32px;
+  line-height: 20px;
   white-space: pre;
   letter-spacing: 0;
 }

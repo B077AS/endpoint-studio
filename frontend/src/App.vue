@@ -9,12 +9,13 @@ import Dialogs from './components/shell/Dialogs.vue';
 import EditMenu from './components/shell/EditMenu.vue';
 import Sidebar from './components/shell/Sidebar.vue';
 import Splitter from './components/shell/Splitter.vue';
+import TabStrip from './components/shell/TabStrip.vue';
 import Toasts from './components/shell/Toasts.vue';
 import TopBar from './components/shell/TopBar.vue';
 import RequestPage from './components/request/RequestPage.vue';
 import Welcome from './components/Welcome.vue';
 import Modals from './components/modals/Modals.vue';
-import { active, closeDoc, flushDrafts, goBack, goForward, restoreOpen, save, send } from './stores/editor';
+import { active, closeDoc, editor, flushDrafts, goBack, goForward, restoreOpen, save, send } from './stores/editor';
 import { reloadTree } from './stores/tree';
 import { openModal, toastError, ui } from './stores/ui';
 import { loadWorkspaces, ws } from './stores/workspace';
@@ -126,6 +127,8 @@ function keydown(e: KeyboardEvent) {
 }
 
 const hasDoc = computed(() => !!active.value);
+/** Settings → Open requests → As tabs: the open requests are a tab strip above the request instead of a group in the sidebar */
+const tabsMode = computed(() => ws.settings?.openRequests === 'tabs' && editor.open.length > 0);
 
 // a larger font or the comfortable density makes the footer wider
 watch(
@@ -151,8 +154,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown));
       <Splitter direction="vertical" @move="onSidebar" @done="saveSidebar" />
       <main class="main">
         <template v-if="ready">
-          <RequestPage v-if="hasDoc" ref="page" :key="active!.key" :doc="active!" />
-          <Welcome v-else />
+          <div class="stack">
+            <TabStrip v-if="tabsMode" />
+            <div class="doc">
+              <RequestPage v-if="hasDoc" ref="page" :key="active!.key" :doc="active!" />
+              <Welcome v-else />
+            </div>
+          </div>
         </template>
         <p v-if="failed" class="failed">{{ failed }}</p>
       </main>
@@ -185,6 +193,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown));
   min-width: 0;
   min-height: 0;
   position: relative;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.doc {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
 }
 .failed {
   position: absolute;
