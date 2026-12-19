@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Check from '../ui/Check.vue';
 // The cookie jar of the workspace: every cookie by domain, with delete, clear and add-by-hand.
-import { mdiClose, mdiDeleteOutline, mdiPlus } from '@mdi/js';
+import { mdiContentCopy, mdiDeleteOutline, mdiInformationOutline, mdiPlus } from '@mdi/js';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { api, type Cookie } from '../../api';
 import { confirmDialog, toastError } from '../../stores/ui';
@@ -48,8 +48,25 @@ const picked = ref<string | null>(null);
 const active = computed(() => (groups.value.some(([d]) => d === picked.value) ? picked.value : (groups.value[0]?.[0] ?? null)));
 const activeList = computed(() => groups.value.find(([d]) => d === active.value)?.[1] ?? []);
 
-function flags(c: Cookie): string[] {
-  return [c.secure ? 'Secure' : '', c.httpOnly ? 'HttpOnly' : '', c.sameSite ?? '', c.hostOnly ? '' : 'subdomains'].filter(Boolean);
+// the cookie being inspected (its own dialog: every attribute with room to read it)
+const inspected = ref<Cookie | null>(null);
+const copied = ref(false);
+async function copyValue(c: Cookie) {
+  try {
+    await api.writeClipboard(c.value);
+    copied.value = true;
+    setTimeout(() => (copied.value = false), 1500);
+  } catch (e) {
+    toastError('Could not copy', e);
+  }
+}
+async function removeInspected() {
+  const c = inspected.value;
+  inspected.value = null;
+  if (c) await remove(c);
+}
+function scope(c: Cookie): string {
+  return c.hostOnly ? `${c.domain} only` : `${c.domain.replace(/^\./, '')} and its subdomains`;
 }
 
 function expires(c: Cookie): string {
@@ -117,22 +134,67 @@ async function add() {
         <div class="list">
           <p v-if="!cookies.length" class="empty faint">No cookies yet. Responses that set cookies fill the jar; matching cookies are sent automatically.</p>
           <table v-else-if="activeList.length" class="tbl">
-            <colgroup><col style="width: 20%" /><col style="width: 34%" /><col style="width: 9%" /><col style="width: 14%" /><col style="width: 23%" /><col style="width: 40px" /></colgroup>
-            <thead><tr><th>Name</th><th>Value</th><th>Path</th><th>Expires</th><th>Flags</th><th /></tr></thead>
+            <colgroup><col style="width: 22%" /><col style="width: 38%" /><col style="width: 10%" /><col style="width: 20%" /><col style="width: 88px" /></colgroup>
+            <thead><tr><th>Name</th><th>Value</th><th>Path</th><th>Expires</th><th /></tr></thead>
             <tbody>
-              <tr v-for="c in activeList" :key="c.name + c.path">
+              <tr v-for="c in activeList" :key="c.name + c.path" class="clickable" @click="inspected = c">
                 <td class="mono name">{{ c.name || '(no name)' }}</td>
                 <td class="mono value selectable" :title="c.value">{{ c.value }}</td>
                 <td class="mono faint">{{ c.path }}</td>
                 <td class="faint">{{ expires(c) }}</td>
-                <td><span class="chips"><span v-for="f in flags(c)" :key="f" class="chip">{{ f }}</span></span></td>
-                <td><button class="btn ghost sm icon" aria-label="Delete cookie" @click="remove(c)"><Icon :path="mdiClose" :size="12" /></button></td>
+                <td>
+                  <div class="acts">
+                    <button class="act" aria-label="Inspect cookie" title="Inspect" @click.stop="inspected = c"><Icon :path="mdiInformationOutline" :size="15" /></button>
+                    <button class="act del" aria-label="Delete cookie" title="Delete" @click.stop="remove(c)"><Icon :path="mdiDeleteOutline" :size="15" /></button>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
     </div>
+    <Modal :open="!!inspected" title="Cookie" width="560px" layer="dialog" @update:open="(o) => { if (!o) inspected = null; }">
+      <div v-if="inspected" class="detail">
+        <section>
+          <h4>Cookie</h4>
+          <dl>
+            <dt>Name</dt><dd class="mono selectable">{{ inspected.name || '(no name)' }}</dd>
+            <dt>Value</dt>
+            <dd class="mono selectable val">{{ inspected.value || '(empty)' }}</dd>
+          </dl>
+          <button class="btn sm copy" @click="copyValue(inspected)"><Icon :path="mdiContentCopy" :size="14" />{{ copied ? 'Copied' : 'Copy value' }}</button>
+        </section>
+        <section>
+          <h4>Scope</h4>
+          <dl>
+            <dt>Domain</dt><dd class="mono selectable">{{ inspected.domain }}</dd>
+            <dt>Sent to</dt><dd>{{ scope(inspected) }}</dd>
+            <dt>Path</dt><dd class="mono selectable">{{ inspected.path }}</dd>
+          </dl>
+        </section>
+        <section>
+          <h4>Lifetime</h4>
+          <dl>
+            <dt>Expires</dt><dd>{{ expires(inspected) }}</dd>
+            <template v-if="inspected.created"><dt>Stored</dt><dd>{{ new Date(inspected.created).toLocaleString() }}</dd></template>
+          </dl>
+        </section>
+        <section>
+          <h4>Flags</h4>
+          <dl>
+            <dt>Secure</dt><dd>{{ inspected.secure ? 'Yes, only sent over HTTPS' : 'No' }}</dd>
+            <dt>HttpOnly</dt><dd>{{ inspected.httpOnly ? 'Yes, hidden from page scripts' : 'No' }}</dd>
+            <dt>SameSite</dt><dd>{{ inspected.sameSite || 'Not set' }}</dd>
+          </dl>
+        </section>
+      </div>
+      <template #footer>
+        <button class="btn danger-text" type="button" @click="removeInspected"><Icon :path="mdiDeleteOutline" :size="14" />Delete</button>
+        <div style="flex: 1" />
+        <button class="btn" type="button" @click="inspected = null">Close</button>
+      </template>
+    </Modal>
     <Modal :open="adding" title="Add cookie" width="520px" layer="dialog" @update:open="(o) => (adding = o)">
       <form id="add-cookie" class="form" @submit.prevent="add">
         <section>
@@ -277,7 +339,7 @@ async function add() {
   letter-spacing: 0.04em;
 }
 .tbl td {
-  height: 34px;
+  height: 36px;
   padding: 0 8px;
   border-top: 1px solid var(--border);
   overflow: hidden;
@@ -299,25 +361,88 @@ async function add() {
 }
 .tbl th:last-child,
 .tbl td:last-child {
-  padding-right: 12px;
+  padding-right: 16px;
   text-align: right;
   overflow: visible;
   text-overflow: clip;
 }
-.chips {
+.acts {
   display: flex;
-  gap: 4px;
-}
-.chip {
-  display: inline-flex;
   align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 3px;
-  background: var(--bg-subtle);
+  justify-content: flex-end;
+  gap: 6px;
+}
+/* square icon buttons, always visible, no border: a fill on hover (the trash turns red) */
+.act {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
   color: var(--text-2);
-  font-size: 11px;
+  cursor: pointer;
+}
+.act:hover {
+  background: var(--bg-selected);
+  color: var(--text);
+}
+.act.del:hover {
+  color: var(--danger);
+}
+.act:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.tbl tbody tr.clickable {
+  cursor: pointer;
+}
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px;
+}
+.detail section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.detail h4 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.detail dl {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+  width: 100%;
+}
+.detail dt {
+  color: var(--text-2);
+}
+.detail dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detail .val {
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.detail .copy {
+  margin-left: 102px;
 }
 .form {
   display: flex;

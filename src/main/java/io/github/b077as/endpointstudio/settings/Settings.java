@@ -16,17 +16,19 @@ import java.util.Set;
  * @param fontSize         interface text size in px (12–16)
  * @param codeFont         mono font family name
  * @param responsePosition auto, right or below
+ * @param openRequests     sidebar (open requests listed above the collections, the default) or tabs (a tab strip above the request)
  * @param coloredMethods   colour HTTP methods and syntax (off = grey, the default look)
  * @param historyKeep      sends kept per workspace
  */
 public record Settings(String preference, String accent, String density, String scheme, int backgroundRgb, int textRgb, int fontSize,
-                       String codeFont, boolean wrap, String responsePosition, boolean coloredMethods, int historyKeep, int sidebarWidth,
-                       int splitPercent, Requests requests, Network network, Certificates certificates) {
+                       String codeFont, boolean wrap, String responsePosition, String openRequests, boolean coloredMethods, int historyKeep,
+                       int sidebarWidth, int splitPercent, Requests requests, Network network, Certificates certificates) {
 
     public static final Set<String> PREFERENCES = Set.of("system", "light", "dark");
     public static final Set<String> ACCENTS = Set.of("none", "blue", "teal", "green", "amber", "orange", "red", "pink", "violet");
     public static final Set<String> DENSITIES = Set.of("compact", "comfortable");
     public static final Set<String> POSITIONS = Set.of("auto", "right", "below");
+    public static final Set<String> OPEN_MODES = Set.of("sidebar", "tabs");
     public static final Set<String> CODE_FONTS = Set.of("JetBrains Mono", "Cascadia Code", "Consolas", "Fira Code", "Source Code Pro",
             "Ubuntu Mono", "DejaVu Sans Mono", "monospace");
 
@@ -67,17 +69,17 @@ public record Settings(String preference, String accent, String density, String 
     }
 
     public static Settings defaults() {
-        return new Settings("system", "none", "comfortable", null, 0, 0, 13, "JetBrains Mono", true, "auto", false, 500, 300, 50,
+        return new Settings("system", "none", "comfortable", null, 0, 0, 13, "JetBrains Mono", true, "auto", "sidebar", false, 500, 300, 50,
                 Requests.defaults(), Network.defaults(), Certificates.defaults());
     }
 
     public Settings withTheme(String newPreference, String newAccent, String newScheme, int background, int text) {
         return new Settings(newPreference, newAccent, density, newScheme, background, text, fontSize, codeFont, wrap, responsePosition,
-                coloredMethods, historyKeep, sidebarWidth, splitPercent, requests, network, certificates);
+                openRequests, coloredMethods, historyKeep, sidebarWidth, splitPercent, requests, network, certificates);
     }
 
     public Settings withLayout(int newSidebarWidth, int newSplitPercent) {
         return new Settings(preference, accent, density, scheme, backgroundRgb, textRgb, fontSize, codeFont, wrap, responsePosition,
-                coloredMethods, historyKeep, newSidebarWidth, newSplitPercent, requests, network, certificates);
+                openRequests, coloredMethods, historyKeep, newSidebarWidth, newSplitPercent, requests, network, certificates);
     }
 }

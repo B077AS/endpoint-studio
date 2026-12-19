@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The request as one scrolling page of sections (the layout chosen from the mockups: no tabs). Each section shows a one-line summary
-// when closed; sections not used yet are offered as "+ …" links at the bottom. The response sits on the right or below.
-import { mdiCodeTags, mdiPlus, mdiTableEdit, mdiTextBoxEditOutline } from '@mdi/js';
+// when closed; sections with nothing in them yet stay in the list, dimmed, with "Add" (clicking opens them). The response sits on the right or below.
+import { mdiCheckCircleOutline, mdiCodeBraces, mdiCodeTags, mdiFileDocumentOutline, mdiFormatListBulleted, mdiHelpCircleOutline, mdiLockOutline, mdiShieldKeyOutline, mdiTableEdit, mdiTextBoxEditOutline, mdiTextBoxOutline, mdiTrayArrowDown, mdiTune, mdiXml } from '@mdi/js';
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { api, type Auth, type ContainerSpec, type VisibleVariable } from '../../api';
 import { authLabel, bodyLabel, COMMON_HEADERS, looksLikeCurl, normalizeContainer, syncPathVars } from '../../model';
@@ -133,13 +133,6 @@ const checksLine = computed(() => {
 });
 const settingsChanged = computed(() => Object.values(spec.value.settings).filter((v) => v != null && v !== '').length);
 
-// optional sections appear once used or asked for
-const extra = ref<Set<string>>(new Set());
-const showCaptures = computed(() => spec.value.captures.length > 0 || extra.value.has('captures'));
-const showSettings = computed(() => settingsChanged.value > 0 || extra.value.has('settings'));
-const showDescription = computed(() => !!spec.value.description || extra.value.has('description'));
-watch(() => props.doc.key, () => (extra.value = new Set()));
-
 watch(() => spec.value.url, () => syncPathVars(spec.value));
 
 // ---- layout: response right or below
@@ -195,20 +188,20 @@ defineExpose({ focusUrl: () => urlBar.value?.focus() });
       </div>
 
       <div class="sections">
-        <Section v-if="soap" title="SOAP" storage-key="soap" :summary="spec.soap?.action ? `Action ${spec.soap.action}` : 'no action'" default-open>
+        <Section v-if="soap" flush :icon="mdiXml" title="SOAP" storage-key="soap" :summary="spec.soap?.action ? `Action ${spec.soap.action}` : 'no action'" default-open>
           <SoapPanel :spec="spec" part="action" />
         </Section>
 
-        <Section v-if="!soap" title="Query parameters" storage-key="query" :summary="queryLine" :default-open="spec.params.length > 0">
+        <Section v-if="!soap" flush :icon="mdiHelpCircleOutline" title="Query parameters" storage-key="query" :summary="queryLine" :default-open="spec.params.length > 0">
           <template #actions="{ open }"><button v-if="open" class="link" @click="bulkQuery = !bulkQuery"><Icon :path="bulkQuery ? mdiTableEdit : mdiTextBoxEditOutline" :size="14" />{{ bulkQuery ? 'Table' : 'Bulk edit' }}</button></template>
           <KeyValueTable v-model:rows="spec.params" v-model:bulk="bulkQuery" separator="=" key-placeholder="Parameter" />
         </Section>
 
-        <Section v-if="spec.pathVars.length" title="Path" storage-key="path" default-open :summary="spec.pathVars.map((p) => `:${p.key} = ${p.value || '…'}`).join(' · ')">
+        <Section v-if="spec.pathVars.length" flush :icon="mdiCodeBraces" title="Path" storage-key="path" default-open :summary="spec.pathVars.map((p) => `:${p.key} = ${p.value || '…'}`).join(' · ')">
           <KeyValueTable v-model:rows="spec.pathVars" fixed-keys no-toggle key-placeholder="Variable" />
         </Section>
 
-        <Section title="Headers" storage-key="headers" :summary="headersLine">
+        <Section flush :icon="mdiFormatListBulleted" title="Headers" storage-key="headers" :summary="headersLine">
           <template #actions="{ open }"><button v-if="open" class="link" @click="bulkHeaders = !bulkHeaders"><Icon :path="bulkHeaders ? mdiTableEdit : mdiTextBoxEditOutline" :size="14" />{{ bulkHeaders ? 'Table' : 'Bulk edit' }}</button></template>
           <KeyValueTable v-model:rows="spec.headers" v-model:bulk="bulkHeaders" key-placeholder="Header" :suggestions="COMMON_HEADERS" />
           <p v-if="inheritedHeaders.length" class="inherited">
@@ -219,39 +212,33 @@ defineExpose({ focusUrl: () => urlBar.value?.focus() });
           <p class="inherited faint">Host, User-Agent, Accept, Accept-Encoding, Content-Type and Content-Length are added for you unless you set them or turn them off in Settings below.</p>
         </Section>
 
-        <Section title="Authorization" storage-key="auth" :summary="authLine">
+        <Section flush :icon="mdiLockOutline" title="Authorization" storage-key="auth" :summary="authLine">
           <AuthEditor :auth="spec.auth" :inherited="inheritedAuth" :item-id="doc.itemId" />
         </Section>
 
-        <Section v-if="soap" title="WS-Security" storage-key="wssec" :summary="spec.wsSecurity?.type === 'usernameToken' ? `UsernameToken${spec.wsSecurity.digest ? ' (digest)' : ''}` : 'none'">
+        <Section v-if="soap" flush :icon="mdiShieldKeyOutline" title="WS-Security" storage-key="wssec" :summary="spec.wsSecurity?.type === 'usernameToken' ? `UsernameToken${spec.wsSecurity.digest ? ' (digest)' : ''}` : 'none'">
           <SoapPanel :spec="spec" part="security" />
         </Section>
 
-        <Section :title="soap ? 'Envelope' : 'Body'" storage-key="body" :summary="bodyLine" :default-open="soap || spec.body.mode !== 'none'">
+        <Section flush :icon="mdiFileDocumentOutline" :title="soap ? 'Envelope' : 'Body'" storage-key="body" :summary="bodyLine" :default-open="soap || spec.body.mode !== 'none'">
           <BodyEditor :body="spec.body" :variables="completionNames" :wrap="wrap" :soap="soap" />
         </Section>
 
-        <Section title="Checks" storage-key="checks" :summary="checksLine" :warn="!!doc.response?.checks.some((c) => !c.passed)">
+        <Section flush :icon="mdiCheckCircleOutline" title="Checks" storage-key="checks" :summary="checksLine" :warn="!!doc.response?.checks.some((c) => !c.passed)">
           <ChecksEditor :checks="spec.checks" :results="doc.response?.checks ?? null" :soap="soap" />
         </Section>
 
-        <Section v-if="showCaptures" title="Save values" storage-key="captures" default-open :summary="spec.captures.length ? spec.captures.map((c) => c.variable || '…').join(', ') : 'none'">
+        <Section flush :icon="mdiTrayArrowDown" :unused="!spec.captures.length" title="Save values" storage-key="captures" :summary="spec.captures.length ? spec.captures.map((c) => c.variable || '…').join(', ') : 'none'">
           <CapturesEditor :captures="spec.captures" :results="doc.response?.captures ?? null" />
         </Section>
 
-        <Section v-if="showSettings" title="Settings" storage-key="settings" default-open :summary="settingsChanged ? `${settingsChanged} changed` : 'defaults'">
+        <Section flush :icon="mdiTune" :unused="!settingsChanged" title="Settings" storage-key="settings" :summary="settingsChanged ? `${settingsChanged} changed` : 'defaults'">
           <SettingsEditor :settings="spec.settings" />
         </Section>
 
-        <Section v-if="showDescription" title="Description" storage-key="description" default-open :summary="spec.description.split('\n')[0]">
+        <Section flush :icon="mdiTextBoxOutline" :unused="!spec.description" title="Description" storage-key="description" :summary="spec.description.split('\n')[0] || 'none'">
           <textarea v-model="spec.description" class="field description" rows="4" placeholder="What this request is for, notes for your team…" />
         </Section>
-
-        <div class="more">
-          <button v-if="!showCaptures" class="link" @click="extra.add('captures')"><Icon :path="mdiPlus" :size="14" />Save values</button>
-          <button v-if="!showSettings" class="link" @click="extra.add('settings')"><Icon :path="mdiPlus" :size="14" />Request settings</button>
-          <button v-if="!showDescription" class="link" @click="extra.add('description')"><Icon :path="mdiPlus" :size="14" />Description</button>
-        </div>
       </div>
     </div>
 
@@ -307,7 +294,7 @@ defineExpose({ focusUrl: () => urlBar.value?.focus() });
 .sections {
   flex: 1;
   overflow: auto;
-  padding: 0 20px 24px;
+  border-top: 1px solid var(--border);
 }
 .inherited {
   margin: 8px 0 0;
@@ -320,15 +307,6 @@ defineExpose({ focusUrl: () => urlBar.value?.focus() });
 .description {
   width: 100%;
   max-width: 720px;
-}
-.more {
-  display: flex;
-  gap: 18px;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
-.more .link {
-  font-size: var(--fs);
 }
 .result {
   flex: 1;
