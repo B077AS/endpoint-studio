@@ -149,6 +149,7 @@
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <manifestEntries>
                     <Main-Class>io.github.b077as.endpointstudio.App</Main-Class>
+                    <Implementation-Version>${project.version}</Implementation-Version>
                     <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
                     <Multi-Release>true</Multi-Release>
                   </manifestEntries>
