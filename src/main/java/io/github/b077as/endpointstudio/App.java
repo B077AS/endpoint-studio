@@ -135,6 +135,7 @@ public final class App {
         if (window.isShowingPlaceholder()) {
             OnScreen.announce(app);
         }
+        Thread.ofVirtual().start(io.github.b077as.endpointstudio.install.AppsFeatures::syncVersion);
         AtomicBoolean shown = new AtomicBoolean();
         showAnywayLater(window, shown);
         window.setInitScript(BOOT_SCRIPT, bootScript(saved));
@@ -345,6 +346,10 @@ public final class App {
     }
 
     private static String appVersion() {
+        String installed = System.getenv("JPACK_VERSION"); // set by the jpack stub: the release that is really running
+        if (installed != null && !installed.isBlank()) {
+            return installed;
+        }
         String v = App.class.getPackage().getImplementationVersion();
         return v == null ? "dev" : v;
     }
