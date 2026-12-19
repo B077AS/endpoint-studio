@@ -12,6 +12,8 @@ import Icon from '../ui/Icon.vue';
         <div class="msg">
           <b>{{ t.title }}</b>
           <span v-if="t.text">{{ t.text }}</span>
+          <div v-if="t.progress !== undefined" class="bar"><i :class="{ idle: t.progress === null }" :style="t.progress !== null ? { width: Math.round(t.progress * 100) + '%' } : undefined" /></div>
+          <div v-if="t.actions" class="acts"><button v-for="a in t.actions" :key="a.label" class="btn sm" :class="{ primary: a.primary }" @click="a.run()">{{ a.label }}</button></div>
         </div>
         <button class="btn ghost sm icon" aria-label="Dismiss" @click="dismissToast(t.id)"><Icon :path="mdiClose" :size="14" /></button>
       </div>
@@ -64,6 +66,33 @@ import Icon from '../ui/Icon.vue';
   color: var(--text-2);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
+}
+.bar {
+  height: 4px;
+  margin-top: 6px;
+  background: var(--bg-selected);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.bar i.idle {
+  width: 35%;
+  animation: slide 1.1s ease-in-out infinite alternate;
+}
+@keyframes slide {
+  to {
+    transform: translateX(185%);
+  }
+}
+.acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
 }
 .slide-enter-active,
 .slide-leave-active {

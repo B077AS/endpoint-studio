@@ -18,6 +18,7 @@ import Modals from './components/modals/Modals.vue';
 import { active, closeDoc, editor, flushDrafts, goBack, goForward, restoreOpen, save, send } from './stores/editor';
 import { reloadTree } from './stores/tree';
 import { openModal, toastError, ui } from './stores/ui';
+import { initUpdates } from './stores/updates';
 import { loadWorkspaces, ws } from './stores/workspace';
 
 const ready = ref(false);
@@ -40,6 +41,7 @@ async function boot() {
     // the UI font may still be loading: measure again once it is there
     void document.fonts.ready.then(fitSidebar);
     sayReady();
+    void initUpdates();
   }
 }
 

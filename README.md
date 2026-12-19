@@ -153,7 +153,7 @@ mvn clean package       # build target/endpoint-studio-<version>.jar
 
 - **UI hot reload:** run `npm run dev` in `frontend/`, then `mvn compile exec:exec -Dstudio.dev=true` in another terminal.
 - **Keep your real data safe:** add `-Dstudio.data=<folder>` to use a separate data folder.
-- **The installer:** `mvn -f launcher/pom.xml clean package`, then `mvn clean package -Pjpack -DskipTests`.
+- **The installer:** `mvn clean package -Pjpack -DskipTests`.
 
 </details>
 
@@ -172,7 +172,6 @@ mvn clean package       # build target/endpoint-studio-<version>.jar
 | `transfer/` | Import, export and code generation |
 | `exec/` | The send pipeline, from request to result |
 | `store/`, `settings/`, `secrets/` | The database, settings and the credential store |
-| `launcher/` | The update window that runs before the app |
 
 </details>
 

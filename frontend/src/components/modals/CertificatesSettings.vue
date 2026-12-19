@@ -202,8 +202,12 @@ p {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* the same height as one row, so adding the first row or removing the last does not move the table */
 .none {
-  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
   color: var(--text-3);
   font-size: var(--fs-sm);
 }
