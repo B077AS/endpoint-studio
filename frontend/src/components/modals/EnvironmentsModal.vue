@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // Environments and the globals: a list on the left, the chosen one's variables on the right. Secret values live in the OS keystore.
 // An environment can be protected: sending to it asks first (production safety).
 import { mdiPlus } from '@mdi/js';
@@ -125,7 +126,7 @@ watch(() => ws.current?.id, () => {
             <button v-for="c in ENV_COLORS" :key="c" class="color" :class="{ on: draft.color === c }" :style="{ background: c }" :aria-label="`Colour ${c}`" @click="draft.color = c" />
           </div>
           <label v-if="selected !== 'globals'" class="row-label protect">
-            <input v-model="draft.isProtected" type="checkbox" class="check" /> Ask before sending (protected)
+            <Check v-model="draft.isProtected" /> Ask before sending (protected)
           </label>
         </div>
         <p class="faint small">

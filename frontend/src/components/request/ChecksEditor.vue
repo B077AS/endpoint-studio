@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CheckBox from '../ui/Check.vue';
 // The check builder: each check is a line of fields (what to look at, where, the condition, the expected value) with its last result.
 // No code needed.
 import { mdiCheck, mdiClose, mdiPlus } from '@mdi/js';
@@ -76,7 +77,7 @@ function setSource(c: Check, source: string) {
          on the same line when there is room and drops under the fields when the column is narrow. -->
     <ul v-if="checks.length" class="rules">
       <li v-for="c in checks" :key="c.id" class="rule" :class="{ off: c.enabled === false, failed: result(c) && !result(c)!.passed }">
-        <input v-model="c.enabled" type="checkbox" class="check toggle" aria-label="Run this check" />
+        <CheckBox v-model="c.enabled" class="toggle" aria-label="Run this check" />
         <div class="fields">
           <Picker :model-value="c.source" :options="SOURCES" aria-label="What to check" class="rule-source" @update:model-value="(v) => setSource(c, v)" />
           <input v-if="NEEDS_PATH.has(c.source)" v-model="c.path" class="field mono rule-path" :placeholder="pathPlaceholder(c.source)" spellcheck="false" aria-label="Target" />

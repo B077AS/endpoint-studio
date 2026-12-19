@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // "Save values": take something from the response and keep it in a variable for later requests (an id, a token, a Location).
 import { mdiAlertCircleOutline, mdiClose, mdiPlus } from '@mdi/js';
 import type { Capture, CaptureResult } from '../../api';
@@ -38,7 +39,7 @@ function result(c: Capture): CaptureResult | undefined {
          saved last follows when there is room, else it drops under the fields. -->
     <ul v-if="captures.length" class="rules">
       <li v-for="c in captures" :key="c.id" class="rule" :class="{ off: c.enabled === false }">
-        <input v-model="c.enabled" type="checkbox" class="check toggle" aria-label="Save this value" />
+        <Check v-model="c.enabled" class="toggle" aria-label="Save this value" />
         <div class="fields">
           <Picker v-model="c.source" :options="SOURCES" aria-label="From" class="rule-source" />
           <input v-if="c.source !== 'status'" v-model="c.path" class="field mono rule-path" spellcheck="false" aria-label="Path"

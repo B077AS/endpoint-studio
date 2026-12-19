@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // Variables of an environment, a collection or the globals. A secret variable is kept in the OS keystore and masked here until shown.
 import { mdiClose, mdiEyeOffOutline, mdiEyeOutline } from '@mdi/js';
 import { computed, reactive } from 'vue';
@@ -31,8 +32,7 @@ function update(i: number, change: Partial<Variable>) {
     </div>
     <div v-for="(v, i) in rows" :key="i" class="grid-row" :class="{ off: v.enabled === false }">
       <span class="center">
-        <input v-if="i < variables.length" type="checkbox" class="check" :checked="v.enabled !== false" aria-label="Use this variable"
-               @change="update(i, { enabled: ($event.target as HTMLInputElement).checked })" />
+        <Check v-if="i < variables.length" :model-value="v.enabled !== false" aria-label="Use this variable" @update:model-value="(on) => update(i, { enabled: on })" />
       </span>
       <span class="grid-cell">
         <input class="cell-input mono" :value="v.key" :placeholder="i >= variables.length ? 'Add variable' : ''" spellcheck="false" aria-label="Variable name"

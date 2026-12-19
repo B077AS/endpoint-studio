@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // Settings: Appearance (as approved in the mockups), Requests, Network, Certificates, Data, Shortcuts, About. Changes apply right away
 // and are saved on this computer.
 import {
@@ -215,12 +216,12 @@ function captureCombo(e: KeyboardEvent) {
             <div class="lbl"><span>Code font</span><span class="hint">For URLs, bodies and responses.</span></div>
             <div class="inline wrap">
               <Picker v-model="s.codeFont" :options="FONTS.map((f) => ({ value: f, label: f }))" class="wide" />
-              <label class="row-label"><input v-model="s.wrap" type="checkbox" class="check" /> Wrap long lines</label>
+              <label class="row-label"><Check v-model="s.wrap" /> Wrap long lines</label>
             </div>
           </div>
           <div class="field-row">
             <div class="lbl"><span>Colour</span><span class="hint">Off keeps methods and syntax grey; colour is only used where it means something.</span></div>
-            <label class="row-label"><input v-model="s.coloredMethods" type="checkbox" class="check" /> Colour HTTP methods and syntax</label>
+            <label class="row-label"><Check v-model="s.coloredMethods" /> Colour HTTP methods and syntax</label>
           </div>
           <div class="field-row">
             <div class="lbl"><span>Response position</span><span class="hint">Automatic puts it below on narrow windows.</span></div>
@@ -236,14 +237,14 @@ function captureCombo(e: KeyboardEvent) {
             <div class="inline"><input v-model.number="s.requests.connectTimeoutMs" class="field mono num" type="number" min="100" /><span class="faint">ms</span></div></div>
           <div class="field-row"><div class="lbl"><span>Redirects</span></div>
             <div class="inline wrap">
-              <label class="row-label"><input v-model="s.requests.followRedirects" type="checkbox" class="check" /> Follow</label>
+              <label class="row-label"><Check v-model="s.requests.followRedirects" /> Follow</label>
               <span class="faint">at most</span><input v-model.number="s.requests.maxRedirects" class="field mono num sm" type="number" min="1" max="100" />
-              <label class="row-label"><input v-model="s.requests.keepMethodOnRedirect" type="checkbox" class="check" /> Keep POST on 301/302</label>
-              <label class="row-label"><input v-model="s.requests.forwardAuthOnRedirect" type="checkbox" class="check" /> Keep Authorization on other hosts</label>
+              <label class="row-label"><Check v-model="s.requests.keepMethodOnRedirect" /> Keep POST on 301/302</label>
+              <label class="row-label"><Check v-model="s.requests.forwardAuthOnRedirect" /> Keep Authorization on other hosts</label>
             </div></div>
           <div class="field-row"><div class="lbl"><span>TLS</span><span class="hint">Turn off verification only for servers you trust.</span></div>
             <div class="inline wrap">
-              <label class="row-label"><input v-model="s.requests.verifyTls" type="checkbox" class="check" /> Verify certificates</label>
+              <label class="row-label"><Check v-model="s.requests.verifyTls" /> Verify certificates</label>
               <span class="faint">versions</span>
               <Picker :model-value="s.requests.tlsMin ?? ''" :options="[{ value: '', label: 'Java default' }, ...['TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3'].map((v) => ({ value: v, label: v }))]"
                       small @update:model-value="(v) => (s.requests.tlsMin = v || null)" />
@@ -257,9 +258,9 @@ function captureCombo(e: KeyboardEvent) {
             <input class="field mono wide-field" :value="s.requests.userAgent ?? ''" placeholder="EndpointStudio/0.1" @input="s.requests.userAgent = ($event.target as HTMLInputElement).value || null" /></div>
           <div class="field-row"><div class="lbl"><span>Behaviour</span></div>
             <div class="col">
-              <label class="row-label"><input v-model="s.requests.cookieJar" type="checkbox" class="check" /> Send and store cookies (cookie jar)</label>
-              <label class="row-label"><input v-model="s.requests.encodeUrl" type="checkbox" class="check" /> Encode illegal characters in URLs</label>
-              <label class="row-label"><input v-model="s.requests.reuseConnections" type="checkbox" class="check" /> Reuse connections (keep-alive)</label>
+              <label class="row-label"><Check v-model="s.requests.cookieJar" /> Send and store cookies (cookie jar)</label>
+              <label class="row-label"><Check v-model="s.requests.encodeUrl" /> Encode illegal characters in URLs</label>
+              <label class="row-label"><Check v-model="s.requests.reuseConnections" /> Reuse connections (keep-alive)</label>
             </div></div>
           <div class="field-row"><div class="lbl"><span>Largest response body</span><span class="hint">0 = no limit. Big bodies are kept on disk, not in memory.</span></div>
             <div class="inline"><input v-model.number="s.requests.maxBodyMb" class="field mono num" type="number" min="0" /><span class="faint">MB</span></div></div>
@@ -278,7 +279,7 @@ function captureCombo(e: KeyboardEvent) {
               <div class="inline"><PasswordInput v-model="proxyPassword" class="field mono" aria-label="Proxy password" :placeholder="hasProxyPassword ? 'saved — type to replace' : ''" />
                 <button class="btn" @click="saveProxyPassword">{{ proxyPassword ? 'Save' : hasProxyPassword ? 'Remove' : 'Save' }}</button></div></div>
             <div v-if="s.network.proxyType !== 'http'" class="field-row"><div class="lbl"><span>DNS</span></div>
-              <label class="row-label"><input v-model="s.network.proxyRemoteDns" type="checkbox" class="check" /> Let the proxy resolve host names</label></div>
+              <label class="row-label"><Check v-model="s.network.proxyRemoteDns" /> Let the proxy resolve host names</label></div>
           </template>
           <div class="field-row"><div class="lbl"><span>No proxy for</span><span class="hint">One per line: hosts, *.example.com, 10.0.0.0/8.</span></div>
             <textarea v-model="noProxyText" class="field mono" rows="4" /></div>

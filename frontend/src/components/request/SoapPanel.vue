@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // The SOAP parts of a request: the action, and WS-Security (UsernameToken, Timestamp).
 import type { RequestSpec } from '../../api';
 import PasswordInput from '../ui/PasswordInput.vue';
@@ -64,7 +65,7 @@ function ws() {
     </div>
     <div class="row">
       <span class="label">mustUnderstand</span>
-      <label class="row-label"><input v-model="ws().mustUnderstand" type="checkbox" class="check" /> Mark the Security header as mustUnderstand</label>
+      <label class="row-label"><Check v-model="ws().mustUnderstand" /> Mark the Security header as mustUnderstand</label>
     </div>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Check from '../ui/Check.vue';
 // The body: pick a type, then a form (URL-encoded, multipart with files), a file, a GraphQL query, or an editor for raw text. Switching
 // between form, URL-encoded and JSON converts the fields instead of dropping them.
 import { mdiClose, mdiFileOutline, mdiFolderOpenOutline, mdiFormatIndentIncrease, mdiPaperclip, mdiTableEdit, mdiTextBoxEditOutline } from '@mdi/js';
@@ -132,7 +133,7 @@ defineExpose({ beautify, setMode });
       <button v-if="body.mode === 'json' || body.mode === 'xml'" class="link" @click="beautify"><Icon :path="mdiFormatIndentIncrease" :size="14" />Beautify</button>
       <button v-if="body.mode === 'form'" class="link" @click="bulk = !bulk"><Icon :path="bulk ? mdiTableEdit : mdiTextBoxEditOutline" :size="14" />{{ bulk ? 'Table' : 'Bulk edit' }}</button>
       <label v-if="body.mode === 'form'" class="row-label faint small">
-        <input type="checkbox" class="check" :checked="body.formSpaceAsPlus !== false" @change="body.formSpaceAsPlus = ($event.target as HTMLInputElement).checked" />
+        <Check :model-value="body.formSpaceAsPlus !== false" @update:model-value="(on) => (body.formSpaceAsPlus = on)" />
         spaces as +
       </label>
     </div>
@@ -166,7 +167,7 @@ defineExpose({ beautify, setMode });
       </div>
       <div v-for="(p, i) in [...parts, null]" :key="i" class="grid-row" :class="{ off: p && p.enabled === false }">
         <span class="center">
-          <input v-if="p" type="checkbox" class="check" :checked="p.enabled !== false" aria-label="Send this part" @change="updatePart(i, { enabled: ($event.target as HTMLInputElement).checked })" />
+          <Check v-if="p" :model-value="p.enabled !== false" aria-label="Send this part" @update:model-value="(on) => updatePart(i, { enabled: on })" />
         </span>
         <span class="grid-cell">
           <input class="cell-input mono" :value="p?.key ?? ''" :placeholder="p ? '' : 'Key'" aria-label="Part name" spellcheck="false" @input="updatePart(i, { key: ($event.target as HTMLInputElement).value })" />
