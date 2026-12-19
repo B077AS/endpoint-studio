@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The request as one scrolling page of sections (the layout chosen from the mockups: no tabs). Each section shows a one-line summary
 // when closed; sections with nothing in them yet stay in the list, dimmed, with "Add" (clicking opens them). The response sits on the right or below.
-import { mdiCheckCircleOutline, mdiCodeBraces, mdiCodeTags, mdiFileDocumentOutline, mdiFormatListBulleted, mdiHelpCircleOutline, mdiLockOutline, mdiShieldKeyOutline, mdiTableEdit, mdiTextBoxEditOutline, mdiTextBoxOutline, mdiTrayArrowDown, mdiTune, mdiXml } from '@mdi/js';
+import { mdiCheckCircleOutline, mdiCodeBraces, mdiCodeTags, mdiFileDocumentOutline, mdiFormatListBulleted, mdiLinkVariant, mdiLockOutline, mdiShieldKeyOutline, mdiTableEdit, mdiTextBoxEditOutline, mdiTextBoxOutline, mdiTrayArrowDown, mdiTune, mdiXml } from '@mdi/js';
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { api, type Auth, type ContainerSpec, type VisibleVariable } from '../../api';
 import { authLabel, bodyLabel, COMMON_HEADERS, looksLikeCurl, normalizeContainer, syncPathVars } from '../../model';
@@ -192,7 +192,7 @@ defineExpose({ focusUrl: () => urlBar.value?.focus() });
           <SoapPanel :spec="spec" part="action" />
         </Section>
 
-        <Section v-if="!soap" flush :icon="mdiHelpCircleOutline" title="Query parameters" storage-key="query" :summary="queryLine" :default-open="spec.params.length > 0">
+        <Section v-if="!soap" flush :icon="mdiLinkVariant" title="Query parameters" storage-key="query" :summary="queryLine" :default-open="spec.params.length > 0">
           <template #actions="{ open }"><button v-if="open" class="link" @click="bulkQuery = !bulkQuery"><Icon :path="bulkQuery ? mdiTableEdit : mdiTextBoxEditOutline" :size="14" />{{ bulkQuery ? 'Table' : 'Bulk edit' }}</button></template>
           <KeyValueTable v-model:rows="spec.params" v-model:bulk="bulkQuery" separator="=" key-placeholder="Parameter" />
         </Section>
