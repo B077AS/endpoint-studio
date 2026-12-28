@@ -106,9 +106,10 @@ input::-ms-reveal {
   display: none;
 }
 
+/* 13px lines up exactly with the capitals beside it; theme.ts picks 14px for the one text size where that fits better */
 .check {
-  width: 14px;
-  height: 14px;
+  width: var(--check, 13px);
+  height: var(--check, 13px);
   margin: 0;
   padding: 0;
   display: inline-grid;

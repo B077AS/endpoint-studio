@@ -37,6 +37,7 @@ function applyTheme(): void {
   root.style.setProperty('--focus', appearance.accent === 'none' ? (dark ? '#a3a3a3' : '#57534e') : dark ? accent.dark : accent.light);
   root.style.setProperty('--fs', `${appearance.fontSize}px`);
   root.style.setProperty('--fs-sm', `${appearance.fontSize - 1}px`);
+  root.style.setProperty('--check', appearance.fontSize === 14 ? '14px' : '13px');
   root.style.setProperty(
     '--mono',
     `'${appearance.codeFont}', monospace`,

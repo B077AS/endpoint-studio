@@ -6,7 +6,6 @@ import {
   mdiCertificateOutline,
   mdiAlertCircleOutline,
   mdiCheck,
-  mdiClose,
   mdiDownloadOutline,
   mdiRefresh,
   mdiRestart,
@@ -35,7 +34,7 @@ import {
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { ACCENTS } from '../../accents';
 import { api, type Settings } from '../../api';
-import { toast, toastError, ui } from '../../stores/ui';
+import { confirmDialog, toast, toastError, ui } from '../../stores/ui';
 import { checkForUpdate, downloadUpdate, restartToUpdate, updates } from '../../stores/updates';
 import { saveSettings, ws } from '../../stores/workspace';
 import { adoptSettings, appearance, fontAvailable, scheme } from '../../theme';
@@ -142,23 +141,44 @@ onMounted(async () => {
 
 const FONTS = ['JetBrains Mono', 'Cascadia Code', 'Consolas', 'Fira Code', 'Source Code Pro', 'Ubuntu Mono', 'DejaVu Sans Mono', 'monospace'];
 
-const noProxyText = computed({
-  get: () => s.network.noProxy.join('\n'),
-  set: (v) => (s.network.noProxy = v.split('\n').map((x) => x.trim()).filter(Boolean)),
-});
-
-const resolveRows = computed(() => Object.entries(s.network.resolve).map(([host, address]) => ({ host, address })));
-const newResolve = reactive({ host: '', address: '' });
-function addResolve() {
-  if (!newResolve.host.trim() || !newResolve.address.trim()) return;
-  s.network.resolve = { ...s.network.resolve, [newResolve.host.trim().toLowerCase()]: newResolve.address.trim() };
-  newResolve.host = '';
-  newResolve.address = '';
+// both network tables edit in place and end with an empty row for adding, like the variables table
+const noProxyRows = computed(() => [...s.network.noProxy, '']);
+function setNoProxy(i: number, value: string) {
+  const list = [...s.network.noProxy];
+  list[i] = value;
+  s.network.noProxy = list;
 }
-function removeResolve(host: string) {
-  const next = { ...s.network.resolve };
-  delete next[host];
-  s.network.resolve = next;
+// a single-line input would glue pasted lines together, so a pasted list becomes one row per entry
+function pasteNoProxy(i: number, e: ClipboardEvent) {
+  const entries = (e.clipboardData?.getData('text') ?? '').split(/[\s,;]+/).filter(Boolean);
+  if (entries.length < 2) return;
+  e.preventDefault();
+  const list = [...s.network.noProxy];
+  list.splice(i, 1, ...entries);
+  s.network.noProxy = [...new Set(list)];
+}
+async function removeNoProxy(i: number) {
+  const entry = s.network.noProxy[i];
+  if (!(await confirmDialog('Delete entry?', entry ? `"${entry}" will be removed from "No proxy for".` : 'This empty row will be removed.', 'Delete', true))) return;
+  s.network.noProxy = s.network.noProxy.filter((_, j) => j !== i);
+}
+
+// saved as a map, edited as rows: a row counts once it has both a host and an address
+const resolveList = ref(Object.entries(s.network.resolve).map(([host, address]) => ({ host, address })));
+const resolveRows = computed(() => [...resolveList.value, { host: '', address: '' }]);
+function saveResolve() {
+  s.network.resolve = Object.fromEntries(resolveList.value.map((r) => [r.host.trim().toLowerCase(), r.address.trim()]).filter(([host, address]) => host && address));
+}
+function setResolve(i: number, key: 'host' | 'address', value: string) {
+  if (i >= resolveList.value.length) resolveList.value.push({ host: '', address: '' });
+  resolveList.value[i][key] = value;
+  saveResolve();
+}
+async function removeResolve(i: number) {
+  const { host, address } = resolveList.value[i];
+  if (!(await confirmDialog('Delete host override?', host ? `The override for "${host}"${address ? ` to ${address}` : ''} will be removed.` : 'This unfinished row will be removed.', 'Delete', true))) return;
+  resolveList.value.splice(i, 1);
+  saveResolve();
 }
 
 async function saveProxyPassword() {
@@ -212,7 +232,7 @@ function captureCombo(e: KeyboardEvent) {
       <nav class="nav" aria-label="Settings sections">
         <button v-for="sec in SECTIONS" :key="sec.id" :class="{ on: ui.settingsSection === sec.id }" @click="ui.settingsSection = sec.id"><Icon :path="sec.icon" :size="15" />{{ sec.label }}</button>
       </nav>
-      <div class="content" :class="{ flush: ui.settingsSection === 'shortcuts', fill: ui.settingsSection === 'updates' }">
+      <div class="content" :class="{ fill: ui.settingsSection === 'updates' || ui.settingsSection === 'shortcuts' }">
         <template v-if="ui.settingsSection === 'appearance'">
           <div class="field-row">
             <div class="lbl"><span>Theme</span><span class="hint">System follows Windows or your Linux desktop.</span></div>
@@ -315,14 +335,35 @@ function captureCombo(e: KeyboardEvent) {
             <div v-if="s.network.proxyType !== 'http'" class="field-row"><div class="lbl"><span>DNS</span></div>
               <label class="row-label"><Check v-model="s.network.proxyRemoteDns" /> Let the proxy resolve host names</label></div>
           </template>
-          <div class="field-row"><div class="lbl"><span>No proxy for</span><span class="hint">One per line: hosts, *.example.com, 10.0.0.0/8.</span></div>
-            <textarea v-model="noProxyText" class="field mono" rows="4" /></div>
+          <div class="field-row"><div class="lbl"><span>No proxy for</span><span class="hint">Hosts, *.example.com, 10.0.0.0/8.</span></div>
+            <div class="grid-table no-proxy">
+              <div class="grid-row head"><span class="grid-cell">Host or network</span><span /></div>
+              <div v-for="(entry, i) in noProxyRows" :key="i" class="grid-row">
+                <span class="grid-cell">
+                  <input class="cell-input mono" :value="entry" :placeholder="i >= s.network.noProxy.length ? 'Add host' : ''" spellcheck="false" aria-label="Host to reach without the proxy"
+                         @input="setNoProxy(i, ($event.target as HTMLInputElement).value)" @paste="pasteNoProxy(i, $event)" />
+                </span>
+                <span class="del-cell">
+                  <button v-if="i < s.network.noProxy.length" class="btn ghost sm icon del" aria-label="Delete" title="Delete" @click="removeNoProxy(i)"><Icon :path="mdiDeleteOutline" :size="14" /></button>
+                </span>
+              </div>
+            </div></div>
           <div class="field-row"><div class="lbl"><span>Host overrides</span><span class="hint">Send a host name to another address, like curl --resolve.</span></div>
-            <div class="col">
-              <div v-for="r in resolveRows" :key="r.host" class="inline"><span class="mono">{{ r.host }}</span><span class="faint">→</span><span class="mono">{{ r.address }}</span>
-                <button class="btn ghost sm icon" aria-label="Remove" @click="removeResolve(r.host)"><Icon :path="mdiClose" :size="12" /></button></div>
-              <div class="inline"><input v-model="newResolve.host" class="field mono" placeholder="api.example.com" /><input v-model="newResolve.address" class="field mono" placeholder="127.0.0.1" />
-                <button class="btn" @click="addResolve"><Icon :path="mdiPlus" :size="14" />Add</button></div>
+            <div class="grid-table resolve">
+              <div class="grid-row head"><span class="grid-cell">Host</span><span class="grid-cell">Address</span><span /></div>
+              <div v-for="(r, i) in resolveRows" :key="i" class="grid-row">
+                <span class="grid-cell">
+                  <input class="cell-input mono" :value="r.host" :placeholder="i >= resolveList.length ? 'Add host' : ''" spellcheck="false" aria-label="Host name"
+                         @input="setResolve(i, 'host', ($event.target as HTMLInputElement).value)" />
+                </span>
+                <span class="grid-cell">
+                  <input class="cell-input mono" :value="r.address" :placeholder="i >= resolveList.length ? '127.0.0.1' : ''" spellcheck="false" aria-label="Address"
+                         @input="setResolve(i, 'address', ($event.target as HTMLInputElement).value)" />
+                </span>
+                <span class="del-cell">
+                  <button v-if="i < resolveList.length" class="btn ghost sm icon del" aria-label="Delete" title="Delete" @click="removeResolve(i)"><Icon :path="mdiDeleteOutline" :size="14" /></button>
+                </span>
+              </div>
             </div></div>
         </template>
 
@@ -339,21 +380,21 @@ function captureCombo(e: KeyboardEvent) {
         </template>
 
         <template v-else-if="ui.settingsSection === 'shortcuts'">
-          <div class="sc">
-            <div class="sc-tools">
-              <input v-model="shortcutFilter" class="field" placeholder="Filter, or press a key combination" aria-label="Filter shortcuts" @keydown="captureCombo" />
-              <span class="faint sc-hint"><kbd>Ctrl</kbd> <kbd>K</kbd> opens the command palette</span>
-            </div>
-            <div class="sc-list">
-            <template v-for="[group, rows] in shortcutGroups" :key="group">
-              <div class="sc-group"><span>{{ group }}</span><span>{{ rows.length }}</span></div>
-              <div v-for="[label, keys] in rows" :key="label" class="sc-row">
+          <div class="sc-tools">
+            <input v-model="shortcutFilter" class="field" placeholder="Filter, or press a key combination" aria-label="Filter shortcuts" @keydown="captureCombo" />
+            <span class="faint sc-hint"><kbd>Ctrl</kbd> <kbd>K</kbd> opens the command palette</span>
+          </div>
+          <div class="sc-list">
+          <template v-for="[group, rows] in shortcutGroups" :key="group">
+            <h4 class="about-section">{{ group }}</h4>
+            <div class="about-rows">
+              <div v-for="[label, keys] in rows" :key="label" class="about-row sc-row">
                 <span>{{ label }}</span>
                 <span class="sc-keys"><kbd v-for="(k, i) in keys.split(' ')" :key="i">{{ k }}</kbd></span>
               </div>
-            </template>
-            <p v-if="!shortcutGroups.length" class="faint sc-empty">No shortcut matches.</p>
             </div>
+          </template>
+          <p v-if="!shortcutGroups.length" class="faint sc-empty">No shortcut matches.</p>
           </div>
         </template>
 
@@ -474,6 +515,10 @@ function captureCombo(e: KeyboardEvent) {
   border-bottom: 1px solid var(--border);
   align-items: start;
 }
+/* a whole-pixel line, so rows do not end up between pixels, where text and boxes round differently */
+.field-row {
+  line-height: 20px;
+}
 .field-row:last-child {
   border-bottom: 0;
 }
@@ -481,6 +526,12 @@ function captureCombo(e: KeyboardEvent) {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  padding-top: 5px;
+}
+/* plain text and checkboxes on the right start on the same line as the label on the left */
+.field-row > .row-label,
+.field-row > .col > .row-label:first-child,
+.field-row > span {
   padding-top: 5px;
 }
 .hint {
@@ -581,6 +632,24 @@ function captureCombo(e: KeyboardEvent) {
 .wide-field {
   max-width: 360px;
 }
+.no-proxy .grid-row {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+.resolve .grid-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+}
+.del-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--border);
+}
+.del {
+  color: var(--text-3);
+}
+.del:hover {
+  color: var(--danger);
+}
 /* a button alone in a row is as wide as its text */
 .field-row > .btn {
   justify-self: start;
@@ -594,31 +663,22 @@ function captureCombo(e: KeyboardEvent) {
 .content.fill > :not(.notes-wrap) {
   flex: none;
 }
-.content.flush {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 0;
-}
-.sc {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.sc-list {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
 .sc-tools {
-  flex: none;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 24px;
-  background: var(--bg-raised);
-  border-bottom: 1px solid var(--border);
+  margin-top: 16px;
+}
+/* only the list scrolls; it reaches the dialog's edge so the scrollbar sits where it does on other tabs */
+.content.fill > .sc-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 10px -24px -20px;
+  padding: 0 24px 20px;
+}
+.sc-list > .about-section:first-child {
+  margin-top: 6px;
 }
 .sc-tools .field {
   flex: 1;
@@ -630,31 +690,9 @@ function captureCombo(e: KeyboardEvent) {
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
-.sc-group {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 30px;
-  padding: 0 24px;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
-  color: var(--text-3);
-  font-size: 11px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
 .sc-row {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  height: 38px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--border);
-}
-.sc-row:hover {
-  background: var(--bg-hover);
+  color: var(--text);
 }
 .sc-keys {
   display: inline-flex;

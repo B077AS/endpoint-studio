@@ -12,6 +12,6 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 
 <template>
   <CheckboxRoot class="check" :model-value="modelValue === true" :disabled="disabled" @update:model-value="(v) => emit('update:modelValue', v === true)">
-    <CheckboxIndicator as-child><Icon :path="mdiCheck" :size="12" /></CheckboxIndicator>
+    <CheckboxIndicator as-child><Icon :path="mdiCheck" :size="11" /></CheckboxIndicator>
   </CheckboxRoot>
 </template>
